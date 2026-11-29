@@ -58,6 +58,7 @@ public class SecurityConfig {
                     "/api/ai/**",
                     "/api/resumes/download/**",
                     "/api/recruiter/interviews",
+                    "/api/test-emails/**",
                     "/h2-console/**",
                     "/v3/api-docs/**",
                     "/swagger-ui/**",
