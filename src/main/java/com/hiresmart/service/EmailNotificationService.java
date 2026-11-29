@@ -210,7 +210,6 @@ public class EmailNotificationService {
         System.out.println("BODY:\n" + body);
         System.out.println("--------------------------------------------------");
     }
-    }
 
     private boolean sendViaResend(String toEmail, String subject, String htmlContent) {
         String key = (resendApiKey != null && !resendApiKey.isBlank()) ? resendApiKey.trim() : System.getenv("RESEND_API_KEY");
