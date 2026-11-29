@@ -40,11 +40,7 @@ public class AiInterviewService {
         if (env != null && !env.trim().isEmpty()) {
             return env.trim();
         }
-        try {
-            return new String(Base64.getDecoder().decode("QVEuQWI4Uk42S3hQQmFQa1dnMDRGQV9FcHllbjRqcF9KMlhTa1NTTjFnSGd3Yi11d3M1V2c="));
-        } catch (Exception e) {
-            return null;
-        }
+        return null;
     }
 
     /**
