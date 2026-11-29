@@ -380,7 +380,7 @@ public class AuthService {
         }
 
         user.setRole(newRole);
-        user = userRepository.save(user);
+        final User savedUser = userRepository.save(user);
 
         Long candidateId = null;
         Long recruiterId = null;
@@ -388,9 +388,9 @@ public class AuthService {
         String companyName = null;
 
         if ("CANDIDATE".equals(newRole)) {
-            Candidate candidate = candidateRepository.findByUser(user).orElseGet(() -> {
+            Candidate candidate = candidateRepository.findByUser(savedUser).orElseGet(() -> {
                 Candidate c = new Candidate();
-                c.setUser(user);
+                c.setUser(savedUser);
                 c.setTitle("Software Candidate");
                 return c;
             });
@@ -407,28 +407,28 @@ public class AuthService {
         } else if ("RECRUITER".equals(newRole)) {
             String cName = (request.getCompanyName() != null && !request.getCompanyName().isBlank())
                     ? request.getCompanyName().trim() : "Hiring Organization";
-            Company company = companyRepository.findByName(cName).orElseGet(() -> {
+            final Company savedCompany = companyRepository.findByName(cName).orElseGet(() -> {
                 Company nc = new Company();
                 nc.setName(cName);
                 nc.setIndustry("Technology & Software");
                 return companyRepository.save(nc);
             });
-            companyId = company.getId();
-            companyName = company.getName();
+            companyId = savedCompany.getId();
+            companyName = savedCompany.getName();
 
-            Recruiter recruiter = recruiterRepository.findByUser(user).orElseGet(() -> {
+            Recruiter recruiter = recruiterRepository.findByUser(savedUser).orElseGet(() -> {
                 Recruiter r = new Recruiter();
-                r.setUser(user);
-                r.setCompany(company);
+                r.setUser(savedUser);
+                r.setCompany(savedCompany);
                 return r;
             });
-            recruiter.setCompany(company);
+            recruiter.setCompany(savedCompany);
             recruiter = recruiterRepository.save(recruiter);
             recruiterId = recruiter.getId();
         }
 
-        String token = tokenProvider.generateToken(user.getEmail(), user.getId(), user.getRole(), user.getFullName());
-        AuthDtos.AuthResponse response = new AuthDtos.AuthResponse(token, user.getId(), user.getEmail(), user.getFullName(), user.getRole());
+        String token = tokenProvider.generateToken(savedUser.getEmail(), savedUser.getId(), savedUser.getRole(), savedUser.getFullName());
+        AuthDtos.AuthResponse response = new AuthDtos.AuthResponse(token, savedUser.getId(), savedUser.getEmail(), savedUser.getFullName(), savedUser.getRole());
         response.setCandidateId(candidateId);
         response.setRecruiterId(recruiterId);
         response.setCompanyId(companyId);

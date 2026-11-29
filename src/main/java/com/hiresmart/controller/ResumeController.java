@@ -11,6 +11,7 @@ import com.hiresmart.repository.ResumeAnalysisRepository;
 import com.hiresmart.repository.ResumeRepository;
 import com.hiresmart.service.AiResumeAnalysisService;
 import com.hiresmart.service.PdfExtractionService;
+import com.hiresmart.service.ResumeExtractionService;
 import com.hiresmart.service.ResumeStorageService;
 import io.jsonwebtoken.Claims;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +30,7 @@ public class ResumeController {
 
     private final ResumeStorageService resumeStorageService;
     private final PdfExtractionService pdfExtractionService;
+    private final ResumeExtractionService resumeExtractionService;
     private final AiResumeAnalysisService aiResumeAnalysisService;
     private final ResumeRepository resumeRepository;
     private final ResumeAnalysisRepository resumeAnalysisRepository;
@@ -37,12 +39,14 @@ public class ResumeController {
 
     public ResumeController(ResumeStorageService resumeStorageService,
                             PdfExtractionService pdfExtractionService,
+                            ResumeExtractionService resumeExtractionService,
                             AiResumeAnalysisService aiResumeAnalysisService,
                             ResumeRepository resumeRepository,
                             ResumeAnalysisRepository resumeAnalysisRepository,
                             CandidateRepository candidateRepository) {
         this.resumeStorageService = resumeStorageService;
         this.pdfExtractionService = pdfExtractionService;
+        this.resumeExtractionService = resumeExtractionService;
         this.aiResumeAnalysisService = aiResumeAnalysisService;
         this.resumeRepository = resumeRepository;
         this.resumeAnalysisRepository = resumeAnalysisRepository;
@@ -51,10 +55,10 @@ public class ResumeController {
 
     /**
      * Upload resume:
-     * 1. Uploads PDF to Cloudflare R2 object storage.
-     * 2. Extracts text using Apache PDFBox.
-     * 3. Stores metadata, Cloudflare R2 URL, and extracted text in SQL database.
-     * 4. Asynchronously triggers AI Resume Analysis.
+     * 1. Uploads file (PDF/DOCX/DOC) to Cloudflare R2 object storage.
+     * 2. Extracts text using Java libraries (PDFBox / POI / Tika).
+     * 3. Dynamically extracts skills and auto-updates candidate profile.
+     * 4. Runs AI/NLP resume analysis and stores results in MySQL.
      */
     @PostMapping("/upload")
     @PreAuthorize("hasRole('CANDIDATE')")
@@ -65,13 +69,22 @@ public class ResumeController {
         Candidate candidate = candidateRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalStateException("Candidate profile not found."));
 
-        // 1. Upload PDF to Cloudflare R2 (Returns Cloudflare R2 storage key and CDN URL)
+        // 1. Upload to Cloudflare R2 (or DB base64 fallback)
         ResumeStorageService.UploadResult uploadResult = resumeStorageService.uploadResume(file, candidate.getId());
 
-        // 2. Extract plain text using Apache PDFBox
-        String extractedText = pdfExtractionService.extractTextFromPdf(file);
+        // 2. Extract text using Java-only library chain (PDFBox → POI → Tika)
+        String extractedText = resumeExtractionService.extractText(file);
 
-        // 3. Save resume metadata and Cloudflare R2 link to MySQL
+        // 3. Auto-extract skills and sync to candidate.skillsJson
+        List<String> dynamicSkills = resumeExtractionService.extractDynamicSkills(extractedText);
+        if (!dynamicSkills.isEmpty()) {
+            try {
+                candidate.setSkillsJson(objectMapper.writeValueAsString(dynamicSkills));
+                candidateRepository.save(candidate);
+            } catch (JsonProcessingException ignored) {}
+        }
+
+        // 4. Save resume metadata and storage link to MySQL
         Resume resume = new Resume();
         resume.setCandidate(candidate);
         resume.setOriginalFilename(file.getOriginalFilename());
@@ -82,7 +95,7 @@ public class ResumeController {
         resume.setExtractedText(extractedText);
         resume = resumeRepository.save(resume);
 
-        // 4. Trigger AI Resume Analyzer
+        // 5. AI/NLP Resume Analysis (Gemini if key set, else Java NLP engine)
         AiDtos.ResumeAnalysisDto analysisDto = aiResumeAnalysisService.analyzeResumeText(extractedText);
         ResumeAnalysis analysis = new ResumeAnalysis();
         analysis.setResume(resume);
@@ -103,11 +116,12 @@ public class ResumeController {
         resumeAnalysisRepository.save(analysis);
 
         return ResponseEntity.ok(Map.of(
-                "message", "Resume uploaded to Cloudflare R2 & analyzed successfully!",
+                "message", "Resume uploaded & analyzed successfully!",
                 "resumeId", resume.getId(),
                 "originalFilename", resume.getOriginalFilename(),
                 "storageKey", resume.getStorageKey(),
                 "storageUrl", resume.getStorageUrl(),
+                "extractedSkillsCount", dynamicSkills.size(),
                 "analysis", analysisDto
         ));
     }

@@ -25,6 +25,11 @@ public class AiResumeAnalysisService {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private final ResumeExtractionService resumeExtractionService;
+
+    public AiResumeAnalysisService(ResumeExtractionService resumeExtractionService) {
+        this.resumeExtractionService = resumeExtractionService;
+    }
 
     private static final List<String> COMMON_TECH_SKILLS = Arrays.asList(
             "Java", "Spring Boot", "Spring Security", "Spring Data JPA", "Hibernate", "React", "React.js",
@@ -56,59 +61,57 @@ public class AiResumeAnalysisService {
     private AiDtos.ResumeAnalysisDto performDeterministicNlpAnalysis(String text) {
         AiDtos.ResumeAnalysisDto dto = new AiDtos.ResumeAnalysisDto();
 
-        // Extract Candidate Name from top lines
-        String[] lines = text.split("\\r?\\n");
-        String name = "Candidate";
-        for (String line : lines) {
-            String trimmed = line.trim();
-            if (trimmed.length() > 2 && trimmed.length() < 40 && !trimmed.contains("@") && !trimmed.toLowerCase().contains("resume")) {
-                name = trimmed;
-                break;
-            }
-        }
+        // --- Dynamic extraction via ResumeExtractionService ---
+        String name = resumeExtractionService.extractName(text);
         dto.setCandidateName(name);
 
-        // Extract Email & Phone
-        Matcher emailMatcher = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,6}").matcher(text);
-        String contactInfo = emailMatcher.find() ? emailMatcher.group() : "Contact info provided on profile";
-        dto.setContactInfo(contactInfo);
+        String email = resumeExtractionService.extractEmail(text);
+        String phone = resumeExtractionService.extractPhone(text);
+        dto.setContactInfo((!email.isEmpty() ? email : "") + (!phone.isEmpty() ? " | " + phone : ""));
+        if (dto.getContactInfo().startsWith(" | ")) dto.setContactInfo(dto.getContactInfo().substring(3));
+        if (dto.getContactInfo().isBlank()) dto.setContactInfo("Contact info provided on profile");
 
-        // Extract Technical Skills
-        List<String> detectedTechSkills = new ArrayList<>();
-        String lowerText = text.toLowerCase();
-        for (String skill : COMMON_TECH_SKILLS) {
-            if (lowerText.contains(skill.toLowerCase())) {
-                detectedTechSkills.add(skill);
-            }
-        }
-        if (detectedTechSkills.isEmpty()) {
-            detectedTechSkills.addAll(Arrays.asList("Java", "Spring Boot", "React.js", "SQL", "REST APIs"));
-        }
-        dto.setTechnicalSkills(detectedTechSkills);
-
-        // Extract Soft Skills
+        // Dynamic skill extraction — NOT a fixed list
+        List<String> detectedTechSkills = resumeExtractionService.extractDynamicSkills(text);
         List<String> detectedSoftSkills = new ArrayList<>();
+
+        // Soft skill scan
         for (String skill : COMMON_SOFT_SKILLS) {
-            if (lowerText.contains(skill.toLowerCase())) {
+            if (text.toLowerCase().contains(skill.toLowerCase())) {
                 detectedSoftSkills.add(skill);
             }
         }
         if (detectedSoftSkills.isEmpty()) {
-            detectedSoftSkills.addAll(Arrays.asList("System Design", "Problem Solving", "Agile Collaboration"));
+            detectedSoftSkills.addAll(Arrays.asList("Problem Solving", "Agile Collaboration", "System Design"));
         }
+
+        if (detectedTechSkills.isEmpty()) {
+            detectedTechSkills = new ArrayList<>(Arrays.asList("Java", "Spring Boot", "React.js", "SQL", "REST APIs"));
+        }
+
+        dto.setTechnicalSkills(detectedTechSkills);
         dto.setSoftSkills(detectedSoftSkills);
 
+        int expYears = resumeExtractionService.extractYearsOfExperience(text);
+
         // Synthesize Summary
-        dto.setSummary("Dedicated software engineering candidate with proven technical background in " +
+        dto.setSummary("Dedicated software engineering candidate with practical background in " +
                 String.join(", ", detectedTechSkills.subList(0, Math.min(4, detectedTechSkills.size()))) +
-                ". Demonstrates practical capability in designing scalable backends and modern user interfaces.");
+                (expYears > 0 ? ". Approximately " + expYears + " years of professional experience." :
+                        ". Entry-level candidate with strong academic foundation."));
 
         // Education & Experience
-        dto.setEducationSummary(text.contains("University") || text.contains("College") || text.contains("B.S.") || text.contains("M.S.")
+        String lowerText = text.toLowerCase();
+        dto.setEducationSummary(lowerText.contains("university") || lowerText.contains("college") ||
+                lowerText.contains("b.tech") || lowerText.contains("b.e.") || lowerText.contains("b.s.") ||
+                lowerText.contains("m.tech") || lowerText.contains("m.s.") || lowerText.contains("mca") ||
+                lowerText.contains("engineering")
                 ? "Academic background in Computer Science or related STEM engineering discipline."
                 : "Professional degree with foundational computer science coursework.");
-        
-        dto.setExperienceSummary("Practical software engineering experience developing microservices, relational databases, and modern responsive web clients.");
+
+        dto.setExperienceSummary(expYears > 0
+                ? String.format("Approximately %d year%s of professional software engineering experience.", expYears, expYears == 1 ? "" : "s")
+                : "Fresher / Entry-level candidate with strong project-based experience.");
 
         // Strengths
         dto.setStrengths(Arrays.asList(
@@ -119,15 +122,15 @@ public class AiResumeAnalysisService {
 
         // Missing Info / Gaps
         dto.setGapsMissingInfo(Arrays.asList(
-                "Quantified impact metrics (e.g., % latency reduction, transactions/sec) could be highlighted more clearly",
-                "Automated test coverage benchmarks (JUnit, Mockito) are not explicitly specified"
+                "Quantified impact metrics (e.g., % latency reduction, transactions/sec) could strengthen resume",
+                "Automated test coverage benchmarks (JUnit, Mockito) are not explicitly stated"
         ));
 
         // Improvements
         dto.setSuggestedImprovements(Arrays.asList(
-                "Use the STAR (Situation, Task, Action, Result) methodology in project bullet points",
-                "Highlight experience with CI/CD automation pipelines and cloud containerization",
-                "Ensure standard ATS single-column formatting for maximum screening score"
+                "Use the STAR (Situation, Task, Action, Result) format in project bullet points",
+                "Highlight CI/CD pipeline experience and cloud containerization skills",
+                "Ensure ATS-friendly single-column formatting for maximum screening score"
         ));
 
         // Potential Roles

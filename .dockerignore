@@ -1,0 +1,10 @@
+target/
+*.log
+*.iml
+.idea/
+.git/
+.DS_Store
+*.md
+!README.md
+uploads/
+local-storage/

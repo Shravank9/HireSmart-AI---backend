@@ -24,6 +24,8 @@
         <jjwt.version>0.12.6</jjwt.version>
         <pdfbox.version>3.0.3</pdfbox.version>
         <aws.sdk.version>2.28.21</aws.sdk.version>
+        <tika.version>2.9.2</tika.version>
+        <poi.version>5.3.0</poi.version>
     </properties>
 
     <dependencies>
@@ -85,6 +87,41 @@
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
             <version>${pdfbox.version}</version>
+        </dependency>
+
+        <!-- Apache Tika Core — multi-format document parsing (PDF, DOCX, DOC, ODT) -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+            <version>${tika.version}</version>
+        </dependency>
+
+        <!-- Apache Tika Parsers — PDF, Office, plain-text parsers -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-parsers-standard-package</artifactId>
+            <version>${tika.version}</version>
+            <!-- Exclude pdfbox pulled by tika to avoid version conflict with our explicit one -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.pdfbox</groupId>
+                    <artifactId>pdfbox</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- Apache POI for DOCX (Office Open XML) resume parsing -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
+        </dependency>
+
+        <!-- Apache POI for legacy DOC (Office 97-2003) resume parsing -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-scratchpad</artifactId>
+            <version>${poi.version}</version>
         </dependency>
 
         <!-- AWS S3 SDK for Cloudflare R2 S3-Compatible Object Storage -->
