@@ -1,19 +1,31 @@
 package com.hiresmart.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.internet.MimeMessage;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.lang.Nullable;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Service
 public class EmailNotificationService {
 
+    @Nullable
     private final JavaMailSender mailSender;
+    private final ObjectMapper objectMapper;
 
     @Value("${spring.mail.from:${spring.mail.username:hiresmartai22@gmail.com}}")
     private String fromEmail;
@@ -21,8 +33,13 @@ public class EmailNotificationService {
     @Value("${spring.mail.from-name:HireSmart AI}")
     private String fromName;
 
-    public EmailNotificationService(JavaMailSender mailSender) {
+    @Value("${resend.api-key:${RESEND_API_KEY:}}")
+    private String resendApiKey;
+
+    public EmailNotificationService(@Autowired(required = false) @Nullable JavaMailSender mailSender,
+                                    @Autowired(required = false) @Nullable ObjectMapper objectMapper) {
         this.mailSender = mailSender;
+        this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
     }
 
     @Async
@@ -94,6 +111,12 @@ public class EmailNotificationService {
     }
 
     private void sendEmailDirect(String toEmail, String subject, String body, String htmlContent) {
+        // 1. Try Resend Transactional Email API First
+        if (sendViaResend(toEmail, subject, htmlContent)) {
+            return;
+        }
+
+        // 2. Fallback to JavaMailSender (SMTP)
         try {
             if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
                 MimeMessage mimeMessage = mailSender.createMimeMessage();
@@ -131,6 +154,30 @@ public class EmailNotificationService {
     }
 
     private void sendEmail(String toEmail, String subject, String body) {
+        String code = extractCode(body);
+        String htmlContent = "<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 28px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;\">"
+            + "<div style=\"text-align: center; margin-bottom: 24px;\">"
+            + "<h2 style=\"color: #2563eb; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;\">🎯 HireSmart AI</h2>"
+            + "<p style=\"color: #64748b; font-size: 13px; margin: 4px 0 0;\">Smart Recruitment & Talent Management Platform</p>"
+            + "</div>"
+            + "<div style=\"background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 20px;\">"
+            + "<p style=\"color: #475569; font-size: 14px; margin: 0 0 14px; font-weight: 500;\">Your 6-Digit Verification Code:</p>"
+            + "<div style=\"font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #2563eb; font-family: monospace; background: #ffffff; display: inline-block; padding: 10px 24px; border-radius: 10px; border: 2px dashed #93c5fd;\">"
+            + code
+            + "</div>"
+            + "<p style=\"color: #94a3b8; font-size: 12px; margin: 14px 0 0;\">Code valid for 15 minutes.</p>"
+            + "</div>"
+            + "<p style=\"color: #64748b; font-size: 13px; line-height: 1.6; margin: 0;\">Enter this code on the verification screen to activate your account and access your dashboard.</p>"
+            + "<hr style=\"border: none; border-top: 1px solid #f1f5f9; margin: 20px 0;\" />"
+            + "<p style=\"color: #94a3b8; font-size: 11px; text-align: center; margin: 0;\">© 2026 HireSmart AI. All rights reserved.</p>"
+            + "</div>";
+
+        // 1. Try Resend Transactional Email API First
+        if (sendViaResend(toEmail, subject, htmlContent)) {
+            return;
+        }
+
+        // 2. Fallback to JavaMailSender (SMTP)
         try {
             if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
                 MimeMessage mimeMessage = mailSender.createMimeMessage();
@@ -144,25 +191,6 @@ public class EmailNotificationService {
                 mimeMessage.setHeader("X-Mailer", "HireSmart AI Platform");
                 helper.setTo(toEmail);
                 helper.setSubject(subject);
-
-                String code = extractCode(body);
-                String htmlContent = "<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 28px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;\">"
-                    + "<div style=\"text-align: center; margin-bottom: 24px;\">"
-                    + "<h2 style=\"color: #2563eb; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;\">🎯 HireSmart AI</h2>"
-                    + "<p style=\"color: #64748b; font-size: 13px; margin: 4px 0 0;\">Smart Recruitment & Talent Management Platform</p>"
-                    + "</div>"
-                    + "<div style=\"background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 20px;\">"
-                    + "<p style=\"color: #475569; font-size: 14px; margin: 0 0 14px; font-weight: 500;\">Your 6-Digit Verification Code:</p>"
-                    + "<div style=\"font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #2563eb; font-family: monospace; background: #ffffff; display: inline-block; padding: 10px 24px; border-radius: 10px; border: 2px dashed #93c5fd;\">"
-                    + code
-                    + "</div>"
-                    + "<p style=\"color: #94a3b8; font-size: 12px; margin: 14px 0 0;\">Code valid for 15 minutes.</p>"
-                    + "</div>"
-                    + "<p style=\"color: #64748b; font-size: 13px; line-height: 1.6; margin: 0;\">Enter this code on the verification screen to activate your account and access your dashboard.</p>"
-                    + "<hr style=\"border: none; border-top: 1px solid #f1f5f9; margin: 20px 0;\" />"
-                    + "<p style=\"color: #94a3b8; font-size: 11px; text-align: center; margin: 0;\">© 2026 HireSmart AI. All rights reserved.</p>"
-                    + "</div>";
-
                 helper.setText(body, htmlContent);
                 mailSender.send(mimeMessage);
                 System.out.println("[Email Sent] Successfully dispatched email from HireSmart AI to: " + toEmail);
@@ -175,6 +203,43 @@ public class EmailNotificationService {
             System.out.println("BODY:\n" + body);
             System.out.println("--------------------------------------------------");
         }
+    }
+
+    private boolean sendViaResend(String toEmail, String subject, String htmlContent) {
+        String key = (resendApiKey != null && !resendApiKey.isBlank()) ? resendApiKey.trim() : System.getenv("RESEND_API_KEY");
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            Map<String, Object> payload = Map.of(
+                    "from", "HireSmart AI <onboarding@resend.dev>",
+                    "to", List.of(toEmail),
+                    "subject", subject,
+                    "html", htmlContent
+            );
+
+            String jsonPayload = objectMapper.writeValueAsString(payload);
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.resend.com/emails"))
+                    .header("Authorization", "Bearer " + key)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                System.out.println("🚀 [Resend Email Sent] Delivered to " + toEmail + " via Resend API! Response: " + response.body());
+                return true;
+            } else {
+                System.err.println("⚠️ [Resend Error] Code " + response.statusCode() + ": " + response.body());
+            }
+        } catch (Exception e) {
+            System.err.println("⚠️ [Resend Dispatch Error] " + e.getMessage());
+        }
+        return false;
     }
 
     private String extractCode(String body) {
