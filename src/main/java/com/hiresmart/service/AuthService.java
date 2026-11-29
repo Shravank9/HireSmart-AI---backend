@@ -122,19 +122,158 @@ public class AuthService {
             throw new IllegalArgumentException("Your account has been suspended. Contact admin.");
         }
 
+        return buildAuthResponse(user);
+    }
+
+    @Transactional
+    public void sendLoginOtp(String email) {
+        String cleanEmail = email.toLowerCase().trim();
+        User user = userRepository.findByEmail(cleanEmail)
+                .orElseThrow(() -> new IllegalArgumentException("No account found with email: " + email + ". Please register first."));
+
+        if ("SUSPENDED".equals(user.getStatus())) {
+            throw new IllegalArgumentException("Your account has been suspended. Contact admin.");
+        }
+
+        String otp = generateAndSaveOtp(cleanEmail, "LOGIN");
+        emailNotificationService.sendLoginOtp(cleanEmail, user.getFullName(), otp);
+    }
+
+    @Transactional
+    public AuthDtos.AuthResponse verifyLoginOtp(AuthDtos.VerifyLoginOtpRequest request) {
+        String cleanEmail = request.getEmail().toLowerCase().trim();
+        String inputCode = request.getOtpCode() != null ? request.getOtpCode().trim() : "";
+
+        User user = userRepository.findByEmail(cleanEmail)
+                .orElseThrow(() -> new IllegalArgumentException("No account found with this email."));
+
+        if ("SUSPENDED".equals(user.getStatus())) {
+            throw new IllegalArgumentException("Your account has been suspended. Contact admin.");
+        }
+
+        boolean valid = emailVerificationRepository
+                .findTopByEmailAndPurposeAndIsUsedFalseAndExpiresAtAfterOrderByCreatedAtDesc(
+                        cleanEmail, "LOGIN", LocalDateTime.now())
+                .map(v -> {
+                    v.setAttemptsCount(v.getAttemptsCount() + 1);
+                    if (v.getAttemptsCount() > 5) {
+                        emailVerificationRepository.save(v);
+                        return false;
+                    }
+                    if (v.getOtpCode().equals(inputCode)) {
+                        v.setIsUsed(true);
+                        emailVerificationRepository.save(v);
+                        return true;
+                    }
+                    emailVerificationRepository.save(v);
+                    return false;
+                }).orElse(false);
+
+        if (!valid) {
+            throw new IllegalArgumentException("Invalid or expired login code. Please request a new code.");
+        }
+
+        user.setIsVerified(true);
+        userRepository.save(user);
+
+        return buildAuthResponse(user);
+    }
+
+    @Transactional
+    public AuthDtos.AuthResponse loginWithGoogle(AuthDtos.GoogleAuthRequest request) {
+        try {
+            String credential = request.getCredential();
+            String[] parts = credential.split("\\.");
+            if (parts.length < 2) {
+                throw new IllegalArgumentException("Invalid Google authentication credential.");
+            }
+            byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[1]);
+            com.fasterxml.jackson.databind.JsonNode json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(decoded);
+
+            String googleEmail = json.has("email") ? json.get("email").asText().toLowerCase().trim() : null;
+            String name = json.has("name") ? json.get("name").asText().trim() : "Google User";
+            String picture = json.has("picture") ? json.get("picture").asText() : null;
+
+            if (googleEmail == null || googleEmail.isBlank()) {
+                throw new IllegalArgumentException("Google account did not provide a valid email address.");
+            }
+
+            // Existing user login
+            User existing = userRepository.findByEmail(googleEmail).orElse(null);
+            if (existing != null) {
+                if ("SUSPENDED".equals(existing.getStatus())) {
+                    throw new IllegalArgumentException("Your account has been suspended. Contact admin.");
+                }
+                existing.setIsVerified(true);
+                if ((existing.getAvatarUrl() == null || existing.getAvatarUrl().isBlank()) && picture != null) {
+                    existing.setAvatarUrl(picture);
+                }
+                userRepository.save(existing);
+                return buildAuthResponse(existing);
+            }
+
+            // New user registration via Google
+            String targetRole = (request.getRole() != null && !request.getRole().isBlank()) 
+                    ? request.getRole().toUpperCase() : "CANDIDATE";
+            if (!"CANDIDATE".equals(targetRole) && !"RECRUITER".equals(targetRole)) {
+                targetRole = "CANDIDATE";
+            }
+
+            User newUser = new User();
+            newUser.setEmail(googleEmail);
+            newUser.setFullName(name);
+            newUser.setPasswordHash(passwordEncoder.encode(java.util.UUID.randomUUID().toString()));
+            newUser.setRole(targetRole);
+            newUser.setIsVerified(true);
+            newUser.setStatus("ACTIVE");
+            if (picture != null) newUser.setAvatarUrl(picture);
+            newUser = userRepository.save(newUser);
+
+            if ("CANDIDATE".equals(targetRole)) {
+                Candidate c = new Candidate();
+                c.setUser(newUser);
+                c.setTitle("Software Candidate");
+                candidateRepository.save(c);
+            } else if ("RECRUITER".equals(targetRole)) {
+                Company company = companyRepository.findByName("Tech Solutions Inc")
+                        .orElseGet(() -> {
+                            Company nc = new Company();
+                            nc.setName("Tech Solutions Inc");
+                            nc.setIndustry("Technology & Software");
+                            return companyRepository.save(nc);
+                        });
+                Recruiter r = new Recruiter();
+                r.setUser(newUser);
+                r.setCompany(company);
+                recruiterRepository.save(r);
+            }
+
+            emailNotificationService.sendWelcomeEmail(newUser.getEmail(), newUser.getFullName(), newUser.getRole());
+
+            return buildAuthResponse(newUser);
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Google Sign-In failed: " + e.getMessage());
+        }
+    }
+
+    private AuthDtos.AuthResponse buildAuthResponse(User user) {
         String token = tokenProvider.generateToken(user.getEmail(), user.getId(), user.getRole(), user.getFullName());
         AuthDtos.AuthResponse response = new AuthDtos.AuthResponse(token, user.getId(), user.getEmail(), user.getFullName(), user.getRole());
+        response.setAvatarUrl(user.getAvatarUrl());
 
         if ("CANDIDATE".equals(user.getRole())) {
             candidateRepository.findByUserId(user.getId()).ifPresent(c -> response.setCandidateId(c.getId()));
         } else if ("RECRUITER".equals(user.getRole())) {
             recruiterRepository.findByUserId(user.getId()).ifPresent(r -> {
                 response.setRecruiterId(r.getId());
-                response.setCompanyId(r.getCompany().getId());
-                response.setCompanyName(r.getCompany().getName());
+                if (r.getCompany() != null) {
+                    response.setCompanyId(r.getCompany().getId());
+                    response.setCompanyName(r.getCompany().getName());
+                }
             });
         }
-
         return response;
     }
 

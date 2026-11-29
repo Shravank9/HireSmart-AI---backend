@@ -36,6 +36,34 @@ public class AuthController {
         }
     }
 
+    @PostMapping("/send-login-otp")
+    public ResponseEntity<?> sendLoginOtp(@Valid @RequestBody AuthDtos.SendLoginOtpRequest request) {
+        try {
+            authService.sendLoginOtp(request.getEmail());
+            return ResponseEntity.ok(Map.of("message", "Login OTP has been dispatched to " + request.getEmail()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/verify-login-otp")
+    public ResponseEntity<?> verifyLoginOtp(@Valid @RequestBody AuthDtos.VerifyLoginOtpRequest request) {
+        try {
+            return ResponseEntity.ok(authService.verifyLoginOtp(request));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<?> googleLogin(@Valid @RequestBody AuthDtos.GoogleAuthRequest request) {
+        try {
+            return ResponseEntity.ok(authService.loginWithGoogle(request));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/verify-otp")
     public ResponseEntity<?> verifyOtp(@Valid @RequestBody AuthDtos.OtpVerifyRequest request) {
         boolean verified = authService.verifyOtp(request);

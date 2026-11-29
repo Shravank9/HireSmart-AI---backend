@@ -128,6 +128,34 @@ public class AuthDtos {
         public void setPurpose(String purpose) { this.purpose = purpose; }
     }
 
+    public static class SendLoginOtpRequest {
+        @NotBlank @Email
+        private String email;
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
+    }
+
+    public static class VerifyLoginOtpRequest {
+        @NotBlank @Email
+        private String email;
+        @NotBlank
+        private String otpCode;
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
+        public String getOtpCode() { return otpCode; }
+        public void setOtpCode(String otpCode) { this.otpCode = otpCode; }
+    }
+
+    public static class GoogleAuthRequest {
+        @NotBlank
+        private String credential;
+        private String role;
+        public String getCredential() { return credential; }
+        public void setCredential(String credential) { this.credential = credential; }
+        public String getRole() { return role; }
+        public void setRole(String role) { this.role = role; }
+    }
+
     public static class AuthResponse {
         private String token;
         private Long userId;

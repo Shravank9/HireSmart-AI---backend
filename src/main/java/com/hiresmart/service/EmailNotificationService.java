@@ -137,6 +137,56 @@ public class EmailNotificationService {
     }
 
     @Async
+    public void sendLoginOtp(String toEmail, String fullName, String otpCode) {
+        String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
+        String subject = "🔐 HireSmart AI - Login Verification Code: " + otpCode;
+        String textBody = "Hi " + greetingName + ",\n\nYour 6-digit login verification code for HireSmart AI is: " + otpCode +
+                          "\n\nThis code expires in 15 minutes. Enter this code to sign in to your dashboard.\n\n" +
+                          "Security Notice: Never share this OTP with anyone.\n\nBest regards,\nHireSmart AI Team";
+
+        String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
+            + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 560px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+            + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #3b82f6, #6366f1, #8b5cf6);\"></td></tr>"
+            + "<tr><td style=\"padding: 32px 32px 16px; text-align: center;\">"
+            + "<h1 style=\"margin: 0; font-size: 26px; font-weight: 800; color: #1e293b; letter-spacing: -0.5px;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+            + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Secure Passwordless Sign-In</p>"
+            + "</td></tr>"
+            + "<tr><td style=\"padding: 10px 36px 32px;\">"
+            + "<div style=\"background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px; padding: 6px 14px; margin-bottom: 20px; display: inline-block;\">"
+            + "<span style=\"font-size: 11px; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.8px;\">🔐 Instant Login Verification</span>"
+            + "</div>"
+            + "<h2 style=\"margin: 0 0 12px; font-size: 19px; font-weight: 700; color: #0f172a;\">Hi " + greetingName + ",</h2>"
+            + "<p style=\"margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;\">"
+            + "We received a login request for your <strong>HireSmart AI</strong> account. Please use the 6-digit one-time password below to authenticate:"
+            + "</p>"
+            + "<div style=\"background: linear-gradient(135deg, #eff6ff, #eef2ff); border: 2px dashed #818cf8; border-radius: 16px; padding: 24px; text-align: center; margin: 24px 0;\">"
+            + "<div style=\"font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 8px;\">Login Passcode (OTP)</div>"
+            + "<div style=\"font-size: 38px; font-weight: 800; letter-spacing: 10px; color: #4338ca; font-family: 'SF Mono', Consolas, Monaco, monospace; text-align: center;\">" + otpCode + "</div>"
+            + "<div style=\"margin-top: 10px; font-size: 12px; font-weight: 600; color: #475569;\">⏱️ Valid for <strong>15 minutes</strong></div>"
+            + "</div>"
+            + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #64748b;\">Enter this code on the sign-in screen to instantly access your workspace without typing a password.</p>"
+            + "<div style=\"background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 8px; margin-top: 24px;\">"
+            + "<p style=\"margin: 0; font-size: 12px; color: #92400e; line-height: 1.5;\"><strong>Security Tip:</strong> If you did not initiate this login request, change your password immediately or contact our support team.</p>"
+            + "</div>"
+            + "</td></tr>"
+            + "<tr><td style=\"padding: 24px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+            + "<p style=\"margin: 0 0 6px; font-size: 12px; color: #94a3b8;\">Sent securely by HireSmart AI Platform</p>"
+            + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+            + "</td></tr></table></div>";
+
+        System.out.println("==================================================");
+        System.out.println("[LOGIN OTP] Code: " + otpCode + " for: " + toEmail + " (" + greetingName + ")");
+        System.out.println("==================================================");
+
+        sendEmailDirect(toEmail, subject, textBody, htmlContent);
+    }
+
+    @Async
+    public void sendLoginOtp(String toEmail, String otpCode) {
+        sendLoginOtp(toEmail, null, otpCode);
+    }
+
+    @Async
     public void sendPasswordResetOtp(String toEmail, String otpCode) {
         sendPasswordResetOtp(toEmail, null, otpCode);
     }
