@@ -203,4 +203,31 @@ public class AuthDtos {
         public String getCompanyName() { return companyName; }
         public void setCompanyName(String companyName) { this.companyName = companyName; }
     }
+
+    public static class RoleSelectionRequest {
+        @NotBlank @Email
+        private String email;
+        @NotBlank
+        private String role;
+        private String companyName;
+        private String degree;
+        private String college;
+        private Integer graduationYear;
+        private String cgpa;
+
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
+        public String getRole() { return role; }
+        public void setRole(String role) { this.role = role; }
+        public String getCompanyName() { return companyName; }
+        public void setCompanyName(String companyName) { this.companyName = companyName; }
+        public String getDegree() { return degree; }
+        public void setDegree(String degree) { this.degree = degree; }
+        public String getCollege() { return college; }
+        public void setCollege(String college) { this.college = college; }
+        public Integer getGraduationYear() { return graduationYear; }
+        public void setGraduationYear(Integer graduationYear) { this.graduationYear = graduationYear; }
+        public String getCgpa() { return cgpa; }
+        public void setCgpa(String cgpa) { this.cgpa = cgpa; }
+    }
 }

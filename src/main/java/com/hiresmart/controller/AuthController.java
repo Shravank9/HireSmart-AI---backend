@@ -95,6 +95,15 @@ public class AuthController {
         }
     }
 
+    @PostMapping("/choose-role")
+    public ResponseEntity<?> chooseRole(@Valid @RequestBody AuthDtos.RoleSelectionRequest request) {
+        try {
+            return ResponseEntity.ok(authService.updateRole(request));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/verify-otp")
     public ResponseEntity<?> verifyOtp(@Valid @RequestBody AuthDtos.OtpVerifyRequest request) {
         boolean verified = authService.verifyOtp(request);

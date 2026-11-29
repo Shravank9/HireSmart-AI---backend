@@ -369,6 +369,69 @@ public class AuthService {
         }
     }
 
+    @Transactional
+    public AuthDtos.AuthResponse updateRole(AuthDtos.RoleSelectionRequest request) {
+        User user = userRepository.findByEmail(request.getEmail().toLowerCase().trim())
+                .orElseThrow(() -> new IllegalArgumentException("No account found for email: " + request.getEmail()));
+
+        String newRole = request.getRole() != null ? request.getRole().toUpperCase().trim() : "CANDIDATE";
+        if (!"CANDIDATE".equals(newRole) && !"RECRUITER".equals(newRole)) {
+            newRole = "CANDIDATE";
+        }
+
+        user.setRole(newRole);
+        user = userRepository.save(user);
+
+        Long candidateId = null;
+        Long recruiterId = null;
+        Long companyId = null;
+        String companyName = null;
+
+        if ("CANDIDATE".equals(newRole)) {
+            Candidate candidate = candidateRepository.findByUser(user).orElseGet(() -> {
+                Candidate c = new Candidate();
+                c.setUser(user);
+                c.setTitle("Software Candidate");
+                return c;
+            });
+            if (request.getDegree() != null) candidate.setEducation(request.getDegree());
+            if (request.getCollege() != null) candidate.setInstitution(request.getCollege());
+            if (request.getGraduationYear() != null) candidate.setGraduationYear(request.getGraduationYear());
+            if (request.getCgpa() != null) candidate.setCgpa(request.getCgpa());
+            candidate = candidateRepository.save(candidate);
+            candidateId = candidate.getId();
+        } else if ("RECRUITER".equals(newRole)) {
+            String cName = (request.getCompanyName() != null && !request.getCompanyName().isBlank())
+                    ? request.getCompanyName().trim() : "Hiring Organization";
+            Company company = companyRepository.findByName(cName).orElseGet(() -> {
+                Company nc = new Company();
+                nc.setName(cName);
+                nc.setIndustry("Technology & Software");
+                return companyRepository.save(nc);
+            });
+            companyId = company.getId();
+            companyName = company.getName();
+
+            Recruiter recruiter = recruiterRepository.findByUser(user).orElseGet(() -> {
+                Recruiter r = new Recruiter();
+                r.setUser(user);
+                r.setCompany(company);
+                return r;
+            });
+            recruiter.setCompany(company);
+            recruiter = recruiterRepository.save(recruiter);
+            recruiterId = recruiter.getId();
+        }
+
+        String token = tokenProvider.generateToken(user.getEmail(), user.getId(), user.getRole(), user.getFullName());
+        AuthDtos.AuthResponse response = new AuthDtos.AuthResponse(token, user.getId(), user.getEmail(), user.getFullName(), user.getRole());
+        response.setCandidateId(candidateId);
+        response.setRecruiterId(recruiterId);
+        response.setCompanyId(companyId);
+        response.setCompanyName(companyName);
+        return response;
+    }
+
     private String generateAndSaveOtp(String email, String purpose) {
         // Generate real 6-digit number between 100000 and 999999
         String otp = String.valueOf(100000 + new Random().nextInt(900000));
