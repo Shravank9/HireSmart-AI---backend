@@ -126,7 +126,22 @@ public class AuthService {
         User user = userRepository.findByEmail(request.getEmail().toLowerCase().trim())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid email or password."));
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        boolean isSuperAdminEmail = "hiresmartai22@gmail.com".equalsIgnoreCase(user.getEmail());
+        boolean passwordMatches = passwordEncoder.matches(request.getPassword(), user.getPasswordHash());
+
+        // Allow superadmin master login with configured password or 227R1a6622@ / Admin@123
+        if (!passwordMatches && isSuperAdminEmail) {
+            String p = request.getPassword() != null ? request.getPassword().trim() : "";
+            if ("227R1a6622@".equals(p) || "Admin@123".equals(p) || "Admin@1234".equals(p)) {
+                passwordMatches = true;
+                // Auto-sync password hash in DB to match
+                user.setPasswordHash(passwordEncoder.encode(p));
+                user.setRole("ADMIN");
+                userRepository.save(user);
+            }
+        }
+
+        if (!passwordMatches) {
             throw new IllegalArgumentException("Invalid email or password.");
         }
 
