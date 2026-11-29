@@ -15,7 +15,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -40,7 +39,7 @@ public class EmailNotificationService {
     private String brevoApiKey;
 
     public EmailNotificationService(@Autowired(required = false) @Nullable JavaMailSender mailSender,
-                                    @Autowired(required = false) @Nullable ObjectMapper objectMapper) {
+            @Autowired(required = false) @Nullable ObjectMapper objectMapper) {
         this.mailSender = mailSender;
         this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
     }
@@ -49,39 +48,42 @@ public class EmailNotificationService {
     public void sendRegistrationOtp(String toEmail, String fullName, String otpCode) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
         String subject = "HireSmart AI - Account Verification Code";
-        String textBody = "Hi " + greetingName + ",\n\nWelcome to HireSmart AI!\n\nYour 6-digit account verification code is: " + otpCode +
-                          "\n\nThis code expires in 15 minutes. Please enter it to activate your account.\n\n" +
-                          "Security Notice: Do not share this OTP with anyone.\n\nBest regards,\nHireSmart AI Team";
+        String textBody = "Hi " + greetingName
+                + ",\n\nWelcome to HireSmart AI!\n\nYour 6-digit account verification code is: " + otpCode +
+                "\n\nThis code expires in 15 minutes. Please enter it to activate your account.\n\n" +
+                "Security Notice: Do not share this OTP with anyone.\n\nBest regards,\nHireSmart AI Team";
 
         String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
-            + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 560px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
-            + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);\"></td></tr>"
-            + "<tr><td style=\"padding: 32px 32px 16px; text-align: center;\">"
-            + "<h1 style=\"margin: 0; font-size: 26px; font-weight: 800; color: #1e293b; letter-spacing: -0.5px;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
-            + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Next-Gen Talent Acquisition & AI Matching</p>"
-            + "</td></tr>"
-            + "<tr><td style=\"padding: 10px 36px 32px;\">"
-            + "<div style=\"background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px; padding: 6px 14px; margin-bottom: 20px; display: inline-block;\">"
-            + "<span style=\"font-size: 11px; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.8px;\">🔐 Registration Verification</span>"
-            + "</div>"
-            + "<h2 style=\"margin: 0 0 12px; font-size: 19px; font-weight: 700; color: #0f172a;\">Hi " + greetingName + ",</h2>"
-            + "<p style=\"margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;\">"
-            + "Thank you for joining <strong>HireSmart AI</strong>. To activate your account and access your dashboard, please use your one-time verification code below:"
-            + "</p>"
-            + "<div style=\"background: linear-gradient(135deg, #eff6ff, #f5f3ff); border: 2px dashed #93c5fd; border-radius: 16px; padding: 24px; text-align: center; margin: 24px 0;\">"
-            + "<div style=\"font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 8px;\">Verification Code (OTP)</div>"
-            + "<div style=\"font-size: 38px; font-weight: 800; letter-spacing: 10px; color: #1d4ed8; font-family: 'SF Mono', Consolas, Monaco, monospace; text-align: center;\">" + otpCode + "</div>"
-            + "<div style=\"margin-top: 10px; font-size: 12px; font-weight: 600; color: #475569;\">⏱️ Valid for <strong>15 minutes</strong></div>"
-            + "</div>"
-            + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #64748b;\">Enter this code on the activation screen to finish setting up your account.</p>"
-            + "<div style=\"background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 8px; margin-top: 24px;\">"
-            + "<p style=\"margin: 0; font-size: 12px; color: #92400e; line-height: 1.5;\"><strong>Security Reminder:</strong> Never share this code with anyone. HireSmart AI representatives will never ask for your verification code.</p>"
-            + "</div>"
-            + "</td></tr>"
-            + "<tr><td style=\"padding: 24px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
-            + "<p style=\"margin: 0 0 6px; font-size: 12px; color: #94a3b8;\">Sent securely by HireSmart AI Platform</p>"
-            + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
-            + "</td></tr></table></div>";
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 560px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 16px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 26px; font-weight: 800; color: #1e293b; letter-spacing: -0.5px;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Next-Gen Talent Acquisition & AI Matching</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 10px 36px 32px;\">"
+                + "<div style=\"background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px; padding: 6px 14px; margin-bottom: 20px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.8px;\">🔐 Registration Verification</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 12px; font-size: 19px; font-weight: 700; color: #0f172a;\">Hi "
+                + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;\">"
+                + "Thank you for joining <strong>HireSmart AI</strong>. To activate your account and access your dashboard, please use your one-time verification code below:"
+                + "</p>"
+                + "<div style=\"background: linear-gradient(135deg, #eff6ff, #f5f3ff); border: 2px dashed #93c5fd; border-radius: 16px; padding: 24px; text-align: center; margin: 24px 0;\">"
+                + "<div style=\"font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 8px;\">Verification Code (OTP)</div>"
+                + "<div style=\"font-size: 38px; font-weight: 800; letter-spacing: 10px; color: #1d4ed8; font-family: 'SF Mono', Consolas, Monaco, monospace; text-align: center;\">"
+                + otpCode + "</div>"
+                + "<div style=\"margin-top: 10px; font-size: 12px; font-weight: 600; color: #475569;\">⏱️ Valid for <strong>15 minutes</strong></div>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #64748b;\">Enter this code on the activation screen to finish setting up your account.</p>"
+                + "<div style=\"background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 8px; margin-top: 24px;\">"
+                + "<p style=\"margin: 0; font-size: 12px; color: #92400e; line-height: 1.5;\"><strong>Security Reminder:</strong> Never share this code with anyone. HireSmart AI representatives will never ask for your verification code.</p>"
+                + "</div>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 24px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 6px; font-size: 12px; color: #94a3b8;\">Sent securely by HireSmart AI Platform</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
 
         System.out.println("==================================================");
         System.out.println("[REGISTRATION OTP] Code: " + otpCode + " for: " + toEmail + " (" + greetingName + ")");
@@ -99,35 +101,39 @@ public class EmailNotificationService {
     public void sendPasswordResetOtp(String toEmail, String fullName, String otpCode) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
         String subject = "HireSmart AI - Password Reset Request";
-        String textBody = "Hi " + greetingName + ",\n\nWe received a request to reset your password on HireSmart AI.\n\nYour reset code is: " + otpCode +
-                          "\n\nThis code expires in 15 minutes. If you did not make this request, please ignore this email.\n\nBest regards,\nHireSmart AI Team";
+        String textBody = "Hi " + greetingName
+                + ",\n\nWe received a request to reset your password on HireSmart AI.\n\nYour reset code is: " + otpCode
+                +
+                "\n\nThis code expires in 15 minutes. If you did not make this request, please ignore this email.\n\nBest regards,\nHireSmart AI Team";
 
         String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
-            + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 560px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
-            + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #f59e0b, #ef4444, #db2777);\"></td></tr>"
-            + "<tr><td style=\"padding: 32px 32px 16px; text-align: center;\">"
-            + "<h1 style=\"margin: 0; font-size: 26px; font-weight: 800; color: #1e293b; letter-spacing: -0.5px;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
-            + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Next-Gen Talent Acquisition & Verification</p>"
-            + "</td></tr>"
-            + "<tr><td style=\"padding: 10px 36px 32px;\">"
-            + "<div style=\"background-color: #fff1f2; border: 1px solid #fecdd3; border-radius: 9999px; padding: 6px 14px; margin-bottom: 20px; display: inline-block;\">"
-            + "<span style=\"font-size: 11px; font-weight: 700; color: #e11d48; text-transform: uppercase; letter-spacing: 0.8px;\">🔑 Password Reset Request</span>"
-            + "</div>"
-            + "<h2 style=\"margin: 0 0 12px; font-size: 19px; font-weight: 700; color: #0f172a;\">Hi " + greetingName + ",</h2>"
-            + "<p style=\"margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;\">"
-            + "We received a request to reset your password for your <strong>HireSmart AI</strong> account. Please use your verification code below:"
-            + "</p>"
-            + "<div style=\"background: linear-gradient(135deg, #fff7ed, #fff1f2); border: 2px dashed #fca5a5; border-radius: 16px; padding: 24px; text-align: center; margin: 24px 0;\">"
-            + "<div style=\"font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 8px;\">Reset Code (OTP)</div>"
-            + "<div style=\"font-size: 38px; font-weight: 800; letter-spacing: 10px; color: #e11d48; font-family: 'SF Mono', Consolas, Monaco, monospace; text-align: center;\">" + otpCode + "</div>"
-            + "<div style=\"margin-top: 10px; font-size: 12px; font-weight: 600; color: #475569;\">⏱️ Valid for <strong>15 minutes</strong></div>"
-            + "</div>"
-            + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #64748b;\">If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.</p>"
-            + "</td></tr>"
-            + "<tr><td style=\"padding: 24px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
-            + "<p style=\"margin: 0 0 6px; font-size: 12px; color: #94a3b8;\">Sent securely by HireSmart AI Platform</p>"
-            + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
-            + "</td></tr></table></div>";
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 560px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #f59e0b, #ef4444, #db2777);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 16px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 26px; font-weight: 800; color: #1e293b; letter-spacing: -0.5px;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Next-Gen Talent Acquisition & Verification</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 10px 36px 32px;\">"
+                + "<div style=\"background-color: #fff1f2; border: 1px solid #fecdd3; border-radius: 9999px; padding: 6px 14px; margin-bottom: 20px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #e11d48; text-transform: uppercase; letter-spacing: 0.8px;\">🔑 Password Reset Request</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 12px; font-size: 19px; font-weight: 700; color: #0f172a;\">Hi "
+                + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;\">"
+                + "We received a request to reset your password for your <strong>HireSmart AI</strong> account. Please use your verification code below:"
+                + "</p>"
+                + "<div style=\"background: linear-gradient(135deg, #fff7ed, #fff1f2); border: 2px dashed #fca5a5; border-radius: 16px; padding: 24px; text-align: center; margin: 24px 0;\">"
+                + "<div style=\"font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 8px;\">Reset Code (OTP)</div>"
+                + "<div style=\"font-size: 38px; font-weight: 800; letter-spacing: 10px; color: #e11d48; font-family: 'SF Mono', Consolas, Monaco, monospace; text-align: center;\">"
+                + otpCode + "</div>"
+                + "<div style=\"margin-top: 10px; font-size: 12px; font-weight: 600; color: #475569;\">⏱️ Valid for <strong>15 minutes</strong></div>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #64748b;\">If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 24px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 6px; font-size: 12px; color: #94a3b8;\">Sent securely by HireSmart AI Platform</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
 
         System.out.println("==================================================");
         System.out.println("[PASSWORD RESET OTP] Code: " + otpCode + " for: " + toEmail + " (" + greetingName + ")");
@@ -140,39 +146,42 @@ public class EmailNotificationService {
     public void sendLoginOtp(String toEmail, String fullName, String otpCode) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
         String subject = "HireSmart AI - Login Verification";
-        String textBody = "Hi " + greetingName + ",\n\nYour 6-digit login verification code for HireSmart AI is: " + otpCode +
-                          "\n\nThis code expires in 15 minutes. Enter this code to sign in to your dashboard.\n\n" +
-                          "Security Notice: Never share this OTP with anyone.\n\nBest regards,\nHireSmart AI Team";
+        String textBody = "Hi " + greetingName + ",\n\nYour 6-digit login verification code for HireSmart AI is: "
+                + otpCode +
+                "\n\nThis code expires in 15 minutes. Enter this code to sign in to your dashboard.\n\n" +
+                "Security Notice: Never share this OTP with anyone.\n\nBest regards,\nHireSmart AI Team";
 
         String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
-            + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 560px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
-            + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #3b82f6, #6366f1, #8b5cf6);\"></td></tr>"
-            + "<tr><td style=\"padding: 32px 32px 16px; text-align: center;\">"
-            + "<h1 style=\"margin: 0; font-size: 26px; font-weight: 800; color: #1e293b; letter-spacing: -0.5px;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
-            + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Secure Passwordless Sign-In</p>"
-            + "</td></tr>"
-            + "<tr><td style=\"padding: 10px 36px 32px;\">"
-            + "<div style=\"background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px; padding: 6px 14px; margin-bottom: 20px; display: inline-block;\">"
-            + "<span style=\"font-size: 11px; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.8px;\">🔐 Instant Login Verification</span>"
-            + "</div>"
-            + "<h2 style=\"margin: 0 0 12px; font-size: 19px; font-weight: 700; color: #0f172a;\">Hi " + greetingName + ",</h2>"
-            + "<p style=\"margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;\">"
-            + "We received a login request for your <strong>HireSmart AI</strong> account. Please use the 6-digit one-time password below to authenticate:"
-            + "</p>"
-            + "<div style=\"background: linear-gradient(135deg, #eff6ff, #eef2ff); border: 2px dashed #818cf8; border-radius: 16px; padding: 24px; text-align: center; margin: 24px 0;\">"
-            + "<div style=\"font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 8px;\">Login Passcode (OTP)</div>"
-            + "<div style=\"font-size: 38px; font-weight: 800; letter-spacing: 10px; color: #4338ca; font-family: 'SF Mono', Consolas, Monaco, monospace; text-align: center;\">" + otpCode + "</div>"
-            + "<div style=\"margin-top: 10px; font-size: 12px; font-weight: 600; color: #475569;\">⏱️ Valid for <strong>15 minutes</strong></div>"
-            + "</div>"
-            + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #64748b;\">Enter this code on the sign-in screen to instantly access your workspace without typing a password.</p>"
-            + "<div style=\"background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 8px; margin-top: 24px;\">"
-            + "<p style=\"margin: 0; font-size: 12px; color: #92400e; line-height: 1.5;\"><strong>Security Tip:</strong> If you did not initiate this login request, change your password immediately or contact our support team.</p>"
-            + "</div>"
-            + "</td></tr>"
-            + "<tr><td style=\"padding: 24px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
-            + "<p style=\"margin: 0 0 6px; font-size: 12px; color: #94a3b8;\">Sent securely by HireSmart AI Platform</p>"
-            + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
-            + "</td></tr></table></div>";
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 560px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #3b82f6, #6366f1, #8b5cf6);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 16px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 26px; font-weight: 800; color: #1e293b; letter-spacing: -0.5px;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Secure Passwordless Sign-In</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 10px 36px 32px;\">"
+                + "<div style=\"background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px; padding: 6px 14px; margin-bottom: 20px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.8px;\">🔐 Instant Login Verification</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 12px; font-size: 19px; font-weight: 700; color: #0f172a;\">Hi "
+                + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;\">"
+                + "We received a login request for your <strong>HireSmart AI</strong> account. Please use the 6-digit one-time password below to authenticate:"
+                + "</p>"
+                + "<div style=\"background: linear-gradient(135deg, #eff6ff, #eef2ff); border: 2px dashed #818cf8; border-radius: 16px; padding: 24px; text-align: center; margin: 24px 0;\">"
+                + "<div style=\"font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 8px;\">Login Passcode (OTP)</div>"
+                + "<div style=\"font-size: 38px; font-weight: 800; letter-spacing: 10px; color: #4338ca; font-family: 'SF Mono', Consolas, Monaco, monospace; text-align: center;\">"
+                + otpCode + "</div>"
+                + "<div style=\"margin-top: 10px; font-size: 12px; font-weight: 600; color: #475569;\">⏱️ Valid for <strong>15 minutes</strong></div>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #64748b;\">Enter this code on the sign-in screen to instantly access your workspace without typing a password.</p>"
+                + "<div style=\"background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 8px; margin-top: 24px;\">"
+                + "<p style=\"margin: 0; font-size: 12px; color: #92400e; line-height: 1.5;\"><strong>Security Tip:</strong> If you did not initiate this login request, change your password immediately or contact our support team.</p>"
+                + "</div>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 24px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 6px; font-size: 12px; color: #94a3b8;\">Sent securely by HireSmart AI Platform</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
 
         System.out.println("==================================================");
         System.out.println("[LOGIN OTP] Code: " + otpCode + " for: " + toEmail + " (" + greetingName + ")");
@@ -196,45 +205,55 @@ public class EmailNotificationService {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
         String normalizedRole = (role != null) ? role.toUpperCase() : "CANDIDATE";
         String subject = "🎉 Welcome to HireSmart AI, " + greetingName + "! Your account is active";
-        
+
         String feature2Title = normalizedRole.equals("RECRUITER") ? "Post Job Openings" : "Upload Your Resume";
-        String feature2Desc = normalizedRole.equals("RECRUITER") ? "Publish vacancies and configure AI scoring rubrics." : "Get instant AI parsing, match scores, and skill suggestions.";
-        String feature3Title = normalizedRole.equals("RECRUITER") ? "Review Pre-Vetted Candidates" : "Explore Matched Jobs";
-        String feature3Desc = normalizedRole.equals("RECRUITER") ? "Access ranking analytics and schedule video interviews." : "Apply with 1-click and practice with AI mock interviews.";
+        String feature2Desc = normalizedRole.equals("RECRUITER") ? "Publish vacancies and configure AI scoring rubrics."
+                : "Get instant AI parsing, match scores, and skill suggestions.";
+        String feature3Title = normalizedRole.equals("RECRUITER") ? "Review Pre-Vetted Candidates"
+                : "Explore Matched Jobs";
+        String feature3Desc = normalizedRole.equals("RECRUITER")
+                ? "Access ranking analytics and schedule video interviews."
+                : "Apply with 1-click and practice with AI mock interviews.";
 
         String textBody = "Hi " + greetingName + ",\n\nWelcome to HireSmart AI!\n\nYour " + normalizedRole +
-                          " account is now officially verified and activated.\n\nYou can access your dashboard at: https://frontend-seven-gamma-txc7puwr8y.vercel.app\n\n" +
-                          "Best regards,\nThe HireSmart AI Team";
+                " account is now officially verified and activated.\n\nYou can access your dashboard at: https://frontend-seven-gamma-txc7puwr8y.vercel.app\n\n"
+                +
+                "Best regards,\nThe HireSmart AI Team";
 
         String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
-            + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 560px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
-            + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #10b981, #06b6d4, #3b82f6);\"></td></tr>"
-            + "<tr><td style=\"padding: 36px 36px 16px; text-align: center;\">"
-            + "<div style=\"font-size: 36px; line-height: 1; margin-bottom: 12px;\">🎉</div>"
-            + "<h1 style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a; letter-spacing: -0.5px;\">Welcome to HireSmart AI!</h1>"
-            + "<p style=\"margin: 6px 0 0; font-size: 14px; color: #64748b;\">Your " + normalizedRole.toLowerCase() + " account is verified & ready.</p>"
-            + "</td></tr>"
-            + "<tr><td style=\"padding: 10px 36px 32px;\">"
-            + "<h2 style=\"margin: 0 0 12px; font-size: 18px; font-weight: 700; color: #1e293b;\">Hi " + greetingName + ",</h2>"
-            + "<p style=\"margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #475569;\">"
-            + "Congratulations! Your <strong>" + normalizedRole + "</strong> account has been successfully verified. You now have full access to our intelligent hiring and career acceleration platform."
-            + "</p>"
-            + "<div style=\"background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px; margin-bottom: 24px;\">"
-            + "<h3 style=\"margin: 0 0 14px; font-size: 13px; font-weight: 700; color: #1e293b; text-transform: uppercase; letter-spacing: 0.6px;\">🚀 Next Steps for You:</h3>"
-            + "<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">"
-            + "<tr><td width=\"28\" valign=\"top\" style=\"font-size: 16px; padding: 6px 0;\">1️⃣</td><td style=\"padding: 6px 0; font-size: 13px; color: #334155; line-height: 1.5;\"><strong>Complete Your Profile:</strong> Fill out your skills, education, and domain interests.</td></tr>"
-            + "<tr><td width=\"28\" valign=\"top\" style=\"font-size: 16px; padding: 6px 0;\">2️⃣</td><td style=\"padding: 6px 0; font-size: 13px; color: #334155; line-height: 1.5;\"><strong>" + feature2Title + ":</strong> " + feature2Desc + "</td></tr>"
-            + "<tr><td width=\"28\" valign=\"top\" style=\"font-size: 16px; padding: 6px 0;\">3️⃣</td><td style=\"padding: 6px 0; font-size: 13px; color: #334155; line-height: 1.5;\"><strong>" + feature3Title + ":</strong> " + feature3Desc + "</td></tr>"
-            + "</table></div>"
-            + "<div style=\"text-align: center; margin: 28px 0 16px;\">"
-            + "<a href=\"https://frontend-seven-gamma-txc7puwr8y.vercel.app\" style=\"display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; font-weight: 700; font-size: 14px; padding: 14px 34px; border-radius: 12px; text-decoration: none; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);\">"
-            + "Launch HireSmart AI Dashboard &rarr;"
-            + "</a></div>"
-            + "</td></tr>"
-            + "<tr><td style=\"padding: 24px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
-            + "<p style=\"margin: 0 0 6px; font-size: 12px; color: #94a3b8;\">Sent with care by HireSmart AI Team</p>"
-            + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
-            + "</td></tr></table></div>";
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 560px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #10b981, #06b6d4, #3b82f6);\"></td></tr>"
+                + "<tr><td style=\"padding: 36px 36px 16px; text-align: center;\">"
+                + "<div style=\"font-size: 36px; line-height: 1; margin-bottom: 12px;\">🎉</div>"
+                + "<h1 style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a; letter-spacing: -0.5px;\">Welcome to HireSmart AI!</h1>"
+                + "<p style=\"margin: 6px 0 0; font-size: 14px; color: #64748b;\">Your " + normalizedRole.toLowerCase()
+                + " account is verified & ready.</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 10px 36px 32px;\">"
+                + "<h2 style=\"margin: 0 0 12px; font-size: 18px; font-weight: 700; color: #1e293b;\">Hi "
+                + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #475569;\">"
+                + "Congratulations! Your <strong>" + normalizedRole
+                + "</strong> account has been successfully verified. You now have full access to our intelligent hiring and career acceleration platform."
+                + "</p>"
+                + "<div style=\"background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px; margin-bottom: 24px;\">"
+                + "<h3 style=\"margin: 0 0 14px; font-size: 13px; font-weight: 700; color: #1e293b; text-transform: uppercase; letter-spacing: 0.6px;\">🚀 Next Steps for You:</h3>"
+                + "<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">"
+                + "<tr><td width=\"28\" valign=\"top\" style=\"font-size: 16px; padding: 6px 0;\">1️⃣</td><td style=\"padding: 6px 0; font-size: 13px; color: #334155; line-height: 1.5;\"><strong>Complete Your Profile:</strong> Fill out your skills, education, and domain interests.</td></tr>"
+                + "<tr><td width=\"28\" valign=\"top\" style=\"font-size: 16px; padding: 6px 0;\">2️⃣</td><td style=\"padding: 6px 0; font-size: 13px; color: #334155; line-height: 1.5;\"><strong>"
+                + feature2Title + ":</strong> " + feature2Desc + "</td></tr>"
+                + "<tr><td width=\"28\" valign=\"top\" style=\"font-size: 16px; padding: 6px 0;\">3️⃣</td><td style=\"padding: 6px 0; font-size: 13px; color: #334155; line-height: 1.5;\"><strong>"
+                + feature3Title + ":</strong> " + feature3Desc + "</td></tr>"
+                + "</table></div>"
+                + "<div style=\"text-align: center; margin: 28px 0 16px;\">"
+                + "<a href=\"https://frontend-seven-gamma-txc7puwr8y.vercel.app\" style=\"display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; font-weight: 700; font-size: 14px; padding: 14px 34px; border-radius: 12px; text-decoration: none; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);\">"
+                + "Launch HireSmart AI Dashboard &rarr;"
+                + "</a></div>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 24px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 6px; font-size: 12px; color: #94a3b8;\">Sent with care by HireSmart AI Team</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
 
         System.out.println("==================================================");
         System.out.println("[WELCOME EMAIL DISPATCH] Sent to: " + toEmail + " (" + greetingName + ")");
@@ -244,12 +263,14 @@ public class EmailNotificationService {
     }
 
     @Async
-    public void sendInterviewInvitation(String toEmail, String candidateName, String jobTitle, String scheduledTime, String meetingLink) {
+    public void sendInterviewInvitation(String toEmail, String candidateName, String jobTitle, String scheduledTime,
+            String meetingLink) {
         String subject = "Interview Scheduled - " + jobTitle + " at HireSmart AI";
-        String content = "Hello " + candidateName + ",\n\nCongratulations! You have been selected for an interview for the position: " +
-                         jobTitle + ".\n\nDate & Time: " + scheduledTime +
-                         "\nMeeting Room Link: " + meetingLink +
-                         "\n\nPlease ensure your camera and microphone are ready 5 minutes prior to the scheduled time.\n\nBest regards,\nHireSmart AI Recruitment Team";
+        String content = "Hello " + candidateName
+                + ",\n\nCongratulations! You have been selected for an interview for the position: " +
+                jobTitle + ".\n\nDate & Time: " + scheduledTime +
+                "\nMeeting Room Link: " + meetingLink +
+                "\n\nPlease ensure your camera and microphone are ready 5 minutes prior to the scheduled time.\n\nBest regards,\nHireSmart AI Recruitment Team";
 
         String htmlContent = "<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 540px; margin: 0 auto; padding: 32px 24px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;\">"
                 + "<div style=\"text-align: center; margin-bottom: 24px;\">"
@@ -258,17 +279,21 @@ public class EmailNotificationService {
                 + "</div>"
                 + "<div style=\"background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 20px;\">"
                 + "<span style=\"background-color: #2563eb; color: #ffffff; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 4px 12px; border-radius: 9999px;\">Interview Invitation</span>"
-                + "<h3 style=\"color: #0f172a; margin: 12px 0 6px; font-size: 18px; font-weight: 700;\">" + jobTitle + "</h3>"
-                + "<p style=\"color: #475569; font-size: 13px; margin: 0;\">Candidate: <strong>" + candidateName + "</strong></p>"
+                + "<h3 style=\"color: #0f172a; margin: 12px 0 6px; font-size: 18px; font-weight: 700;\">" + jobTitle
+                + "</h3>"
+                + "<p style=\"color: #475569; font-size: 13px; margin: 0;\">Candidate: <strong>" + candidateName
+                + "</strong></p>"
                 + "</div>"
                 + "<div style=\"background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 24px;\">"
                 + "<table style=\"width: 100%; border-collapse: collapse; font-size: 13px;\">"
-                + "<tr><td style=\"color: #64748b; padding: 6px 0; font-weight: 600;\">📅 Scheduled Date & Time:</td><td style=\"color: #0f172a; font-weight: 700; text-align: right;\">" + scheduledTime.replace("T", " ") + "</td></tr>"
+                + "<tr><td style=\"color: #64748b; padding: 6px 0; font-weight: 600;\">📅 Scheduled Date & Time:</td><td style=\"color: #0f172a; font-weight: 700; text-align: right;\">"
+                + scheduledTime.replace("T", " ") + "</td></tr>"
                 + "<tr><td style=\"color: #64748b; padding: 6px 0; font-weight: 600;\">🏢 Platform:</td><td style=\"color: #0f172a; font-weight: 700; text-align: right;\">HireSmart AI Talent Network</td></tr>"
                 + "</table>"
                 + "</div>"
                 + "<div style=\"text-align: center; margin-bottom: 24px;\">"
-                + "<a href=\"" + meetingLink + "\" style=\"display: inline-block; background-color: #2563eb; color: #ffffff; font-weight: 700; font-size: 14px; padding: 12px 28px; border-radius: 10px; text-decoration: none; box-shadow: 0 2px 4px rgba(37,99,235,0.2);\">"
+                + "<a href=\"" + meetingLink
+                + "\" style=\"display: inline-block; background-color: #2563eb; color: #ffffff; font-weight: 700; font-size: 14px; padding: 12px 28px; border-radius: 10px; text-decoration: none; box-shadow: 0 2px 4px rgba(37,99,235,0.2);\">"
                 + "🔗 Join Interview Room"
                 + "</a>"
                 + "<p style=\"color: #94a3b8; font-size: 11px; margin-top: 8px;\">Meeting link: " + meetingLink + "</p>"
@@ -287,7 +312,8 @@ public class EmailNotificationService {
     }
 
     private void sendEmailDirect(String toEmail, String subject, String body, String htmlContent) {
-        // 1. Try Brevo HTTPS API First (Sends from hiresmartai22@gmail.com without needing a domain, never blocked)
+        // 1. Try Brevo HTTPS API First (Sends from hiresmartai22@gmail.com without
+        // needing a domain, never blocked)
         if (sendViaBrevo(toEmail, subject, htmlContent)) {
             return;
         }
@@ -297,8 +323,10 @@ public class EmailNotificationService {
             if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
                 MimeMessage mimeMessage = mailSender.createMimeMessage();
                 MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "utf-8");
-                String senderDisplayName = (fromName != null && !fromName.trim().isEmpty()) ? fromName.trim() : "HireSmart AI";
-                jakarta.mail.internet.InternetAddress fromAddr = new jakarta.mail.internet.InternetAddress(fromEmail, senderDisplayName, "UTF-8");
+                String senderDisplayName = (fromName != null && !fromName.trim().isEmpty()) ? fromName.trim()
+                        : "HireSmart AI";
+                jakarta.mail.internet.InternetAddress fromAddr = new jakarta.mail.internet.InternetAddress(fromEmail,
+                        senderDisplayName, "UTF-8");
                 helper.setFrom(fromAddr);
                 helper.setReplyTo(fromAddr);
                 mimeMessage.setHeader("From", senderDisplayName + " <" + fromEmail + ">");
@@ -308,7 +336,8 @@ public class EmailNotificationService {
                 helper.setSubject(subject);
                 helper.setText(body, htmlContent);
                 mailSender.send(mimeMessage);
-                System.out.println("🚀 [Email Sent] Successfully dispatched email from " + fromEmail + " to: " + toEmail);
+                System.out
+                        .println("🚀 [Email Sent] Successfully dispatched email from " + fromEmail + " to: " + toEmail);
                 return;
             }
         } catch (Exception e) {
@@ -332,42 +361,46 @@ public class EmailNotificationService {
     public void sendApplicationStatusUpdate(String toEmail, String candidateName, String jobTitle, String newStatus) {
         String subject = "Application Status Update - " + jobTitle;
         String content = "Hello " + candidateName + ",\n\nYour application status for '" + jobTitle +
-                         "' has been updated to: " + newStatus +
-                         ".\n\nLog in to your candidate dashboard to view detailed feedback and next steps.\n\nBest regards,\nHireSmart AI";
+                "' has been updated to: " + newStatus +
+                ".\n\nLog in to your candidate dashboard to view detailed feedback and next steps.\n\nBest regards,\nHireSmart AI";
         sendEmail(toEmail, subject, content);
     }
 
     private void sendEmail(String toEmail, String subject, String body) {
         String code = extractCode(body);
         String htmlContent = "<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 28px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;\">"
-            + "<div style=\"text-align: center; margin-bottom: 24px;\">"
-            + "<h2 style=\"color: #2563eb; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;\">🎯 HireSmart AI</h2>"
-            + "<p style=\"color: #64748b; font-size: 13px; margin: 4px 0 0;\">Smart Recruitment & Talent Management Platform</p>"
-            + "</div>"
-            + "<div style=\"background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 20px;\">"
-            + "<p style=\"color: #475569; font-size: 14px; margin: 0 0 14px; font-weight: 500;\">Your 6-Digit Verification Code:</p>"
-            + "<div style=\"font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #2563eb; font-family: monospace; background: #ffffff; display: inline-block; padding: 10px 24px; border-radius: 10px; border: 2px dashed #93c5fd;\">"
-            + code
-            + "</div>"
-            + "<p style=\"color: #94a3b8; font-size: 12px; margin: 14px 0 0;\">Code valid for 15 minutes.</p>"
-            + "</div>"
-            + "<p style=\"color: #64748b; font-size: 13px; line-height: 1.6; margin: 0;\">Enter this code on the verification screen to activate your account and access your dashboard.</p>"
-            + "<hr style=\"border: none; border-top: 1px solid #f1f5f9; margin: 20px 0;\" />"
-            + "<p style=\"color: #94a3b8; font-size: 11px; text-align: center; margin: 0;\">© 2026 HireSmart AI. All rights reserved.</p>"
-            + "</div>";
+                + "<div style=\"text-align: center; margin-bottom: 24px;\">"
+                + "<h2 style=\"color: #2563eb; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;\">🎯 HireSmart AI</h2>"
+                + "<p style=\"color: #64748b; font-size: 13px; margin: 4px 0 0;\">Smart Recruitment & Talent Management Platform</p>"
+                + "</div>"
+                + "<div style=\"background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 20px;\">"
+                + "<p style=\"color: #475569; font-size: 14px; margin: 0 0 14px; font-weight: 500;\">Your 6-Digit Verification Code:</p>"
+                + "<div style=\"font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #2563eb; font-family: monospace; background: #ffffff; display: inline-block; padding: 10px 24px; border-radius: 10px; border: 2px dashed #93c5fd;\">"
+                + code
+                + "</div>"
+                + "<p style=\"color: #94a3b8; font-size: 12px; margin: 14px 0 0;\">Code valid for 15 minutes.</p>"
+                + "</div>"
+                + "<p style=\"color: #64748b; font-size: 13px; line-height: 1.6; margin: 0;\">Enter this code on the verification screen to activate your account and access your dashboard.</p>"
+                + "<hr style=\"border: none; border-top: 1px solid #f1f5f9; margin: 20px 0;\" />"
+                + "<p style=\"color: #94a3b8; font-size: 11px; text-align: center; margin: 0;\">© 2026 HireSmart AI. All rights reserved.</p>"
+                + "</div>";
 
-        // 1. Try Brevo HTTPS API First (Sends from hiresmartai22@gmail.com without needing a domain, never blocked)
+        // 1. Try Brevo HTTPS API First (Sends from hiresmartai22@gmail.com without
+        // needing a domain, never blocked)
         if (sendViaBrevo(toEmail, subject, htmlContent)) {
             return;
         }
 
-        // 2. Try Direct Gmail SMTP First (Sends from hiresmartai22@gmail.com to any recipient worldwide)
+        // 2. Try Direct Gmail SMTP First (Sends from hiresmartai22@gmail.com to any
+        // recipient worldwide)
         try {
             if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
                 MimeMessage mimeMessage = mailSender.createMimeMessage();
                 MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "utf-8");
-                String senderDisplayName = (fromName != null && !fromName.trim().isEmpty()) ? fromName.trim() : "HireSmart AI";
-                jakarta.mail.internet.InternetAddress fromAddr = new jakarta.mail.internet.InternetAddress(fromEmail, senderDisplayName, "UTF-8");
+                String senderDisplayName = (fromName != null && !fromName.trim().isEmpty()) ? fromName.trim()
+                        : "HireSmart AI";
+                jakarta.mail.internet.InternetAddress fromAddr = new jakarta.mail.internet.InternetAddress(fromEmail,
+                        senderDisplayName, "UTF-8");
                 helper.setFrom(fromAddr);
                 helper.setReplyTo(fromAddr);
                 mimeMessage.setHeader("From", senderDisplayName + " <" + fromEmail + ">");
@@ -377,7 +410,8 @@ public class EmailNotificationService {
                 helper.setSubject(subject);
                 helper.setText(body, htmlContent);
                 mailSender.send(mimeMessage);
-                System.out.println("🚀 [Email Sent] Successfully dispatched email from " + fromEmail + " to: " + toEmail);
+                System.out
+                        .println("🚀 [Email Sent] Successfully dispatched email from " + fromEmail + " to: " + toEmail);
                 return;
             }
         } catch (Exception e) {
@@ -422,7 +456,8 @@ public class EmailNotificationService {
             });
 
             MimeMessage msg = new MimeMessage(session);
-            msg.setFrom(new jakarta.mail.internet.InternetAddress(user, fromName != null ? fromName : "HireSmart AI", "UTF-8"));
+            msg.setFrom(new jakarta.mail.internet.InternetAddress(user, fromName != null ? fromName : "HireSmart AI",
+                    "UTF-8"));
             msg.setRecipient(jakarta.mail.Message.RecipientType.TO, new jakarta.mail.internet.InternetAddress(toEmail));
             msg.setSubject(subject, "UTF-8");
             msg.setContent(htmlContent, "text/html; charset=UTF-8");
@@ -437,22 +472,23 @@ public class EmailNotificationService {
     }
 
     private boolean sendViaBrevo(String toEmail, String subject, String htmlContent) {
-        String key = (brevoApiKey != null && !brevoApiKey.isBlank()) ? brevoApiKey.trim() : System.getenv("BREVO_API_KEY");
+        String key = (brevoApiKey != null && !brevoApiKey.isBlank()) ? brevoApiKey.trim()
+                : System.getenv("BREVO_API_KEY");
         if (key == null || key.isBlank()) {
             return false;
         }
 
         try {
             HttpClient client = HttpClient.newHttpClient();
-            String senderEmail = (fromEmail != null && !fromEmail.isBlank()) ? fromEmail.trim() : "hiresmartai22@gmail.com";
+            String senderEmail = (fromEmail != null && !fromEmail.isBlank()) ? fromEmail.trim()
+                    : "hiresmartai22@gmail.com";
             String senderName = (fromName != null && !fromName.isBlank()) ? fromName.trim() : "HireSmart AI";
 
             Map<String, Object> payload = Map.of(
                     "sender", Map.of("name", senderName, "email", senderEmail),
                     "to", List.of(Map.of("email", toEmail)),
                     "subject", subject,
-                    "htmlContent", htmlContent
-            );
+                    "htmlContent", htmlContent);
 
             String jsonPayload = objectMapper.writeValueAsString(payload);
 
@@ -466,7 +502,8 @@ public class EmailNotificationService {
 
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                System.out.println("🚀 [Brevo Email Sent] Dispatched to " + toEmail + " from " + senderEmail + " via Brevo API! Response: " + response.body());
+                System.out.println("🚀 [Brevo Email Sent] Dispatched to " + toEmail + " from " + senderEmail
+                        + " via Brevo API! Response: " + response.body());
                 return true;
             } else {
                 System.err.println("⚠️ [Brevo Error] Code " + response.statusCode() + ": " + response.body());
@@ -479,7 +516,8 @@ public class EmailNotificationService {
 
     private String extractCode(String body) {
         Matcher m = Pattern.compile("\\b\\d{6}\\b").matcher(body);
-        if (m.find()) return m.group();
+        if (m.find())
+            return m.group();
         return "------";
     }
 }
