@@ -25,10 +25,16 @@ public class CloudflareR2Config {
     private String secretKey;
 
     @Bean
-    @ConditionalOnProperty(name = "cloudflare.r2.access-key", matchIfMissing = false)
     public S3Client s3Client() {
-        // Only create the S3Client bean when R2 credentials are actually configured
-        if (accessKey != null && !accessKey.trim().isEmpty() && secretKey != null && !secretKey.trim().isEmpty()) {
+        // Only create the S3Client bean when valid, non-placeholder R2 credentials & endpoint are configured
+        if (accessKey == null || accessKey.isBlank() || accessKey.contains("<") ||
+            secretKey == null || secretKey.isBlank() || secretKey.contains("<") ||
+            endpoint == null || endpoint.isBlank() || endpoint.contains("<") || endpoint.contains("example-account-id")) {
+            System.out.println("ℹ️ [Cloudflare R2] Not configured or placeholder values detected. Using local storage fallback.");
+            return null;
+        }
+
+        try {
             return S3Client.builder()
                     .endpointOverride(URI.create(endpoint))
                     .credentialsProvider(StaticCredentialsProvider.create(
@@ -39,8 +45,9 @@ public class CloudflareR2Config {
                             .pathStyleAccessEnabled(true)
                             .build())
                     .build();
+        } catch (Exception e) {
+            System.err.println("⚠️ [Cloudflare R2] Could not initialize S3Client with endpoint '" + endpoint + "': " + e.getMessage());
+            return null;
         }
-
-        return null;
     }
 }
