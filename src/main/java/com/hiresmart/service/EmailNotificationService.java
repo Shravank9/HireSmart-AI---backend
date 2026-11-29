@@ -33,6 +33,9 @@ public class EmailNotificationService {
     @Value("${spring.mail.from-name:HireSmart AI}")
     private String fromName;
 
+    @Value("${spring.mail.password:${SPRING_MAIL_PASSWORD:wjcifjmhaolxdkhs}}")
+    private String mailPassword;
+
     @Value("${resend.api-key:${RESEND_API_KEY:}}")
     private String resendApiKey;
 
@@ -134,12 +137,17 @@ public class EmailNotificationService {
             System.err.println("⚠️ [Gmail SMTP Error] " + e.getMessage());
         }
 
-        // 2. Fallback to Resend Transactional Email API
+        // 2. Fallback to Direct Port 465 SSL SMTP
+        if (sendViaDirectSmtpSsl(toEmail, subject, htmlContent)) {
+            return;
+        }
+
+        // 3. Fallback to Resend Transactional Email API
         if (sendViaResend(toEmail, subject, htmlContent)) {
             return;
         }
 
-        // 3. Fallback to Console
+        // 4. Fallback to Console
         System.out.println("--------------------------------------------------");
         System.out.println("TO: " + toEmail);
         System.out.println("SUBJECT: " + subject);
@@ -198,17 +206,61 @@ public class EmailNotificationService {
             System.err.println("⚠️ [Gmail SMTP Error] " + e.getMessage());
         }
 
-        // 2. Fallback to Resend Transactional Email API
+        // 2. Fallback to Direct Port 465 SSL SMTP
+        if (sendViaDirectSmtpSsl(toEmail, subject, htmlContent)) {
+            return;
+        }
+
+        // 3. Fallback to Resend Transactional Email API
         if (sendViaResend(toEmail, subject, htmlContent)) {
             return;
         }
 
-        // 3. Fallback to Console
+        // 4. Fallback to Console
         System.out.println("--------------------------------------------------");
         System.out.println("TO: " + toEmail);
         System.out.println("SUBJECT: " + subject);
         System.out.println("BODY:\n" + body);
         System.out.println("--------------------------------------------------");
+    }
+
+    private boolean sendViaDirectSmtpSsl(String toEmail, String subject, String htmlContent) {
+        String user = (fromEmail != null && !fromEmail.isBlank()) ? fromEmail.trim() : "hiresmartai22@gmail.com";
+        String pass = (mailPassword != null && !mailPassword.isBlank()) ? mailPassword.trim() : "wjcifjmhaolxdkhs";
+
+        try {
+            java.util.Properties props = new java.util.Properties();
+            props.put("mail.smtp.host", "smtp.gmail.com");
+            props.put("mail.smtp.port", "465");
+            props.put("mail.smtp.auth", "true");
+            props.put("mail.smtp.ssl.enable", "true");
+            props.put("mail.smtp.socketFactory.port", "465");
+            props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
+            props.put("mail.smtp.socketFactory.fallback", "false");
+            props.put("mail.smtp.ssl.trust", "smtp.gmail.com");
+            props.put("mail.smtp.connectiontimeout", "6000");
+            props.put("mail.smtp.timeout", "6000");
+
+            jakarta.mail.Session session = jakarta.mail.Session.getInstance(props, new jakarta.mail.Authenticator() {
+                @Override
+                protected jakarta.mail.PasswordAuthentication getPasswordAuthentication() {
+                    return new jakarta.mail.PasswordAuthentication(user, pass);
+                }
+            });
+
+            MimeMessage msg = new MimeMessage(session);
+            msg.setFrom(new jakarta.mail.internet.InternetAddress(user, fromName != null ? fromName : "HireSmart AI", "UTF-8"));
+            msg.setRecipient(jakarta.mail.Message.RecipientType.TO, new jakarta.mail.internet.InternetAddress(toEmail));
+            msg.setSubject(subject, "UTF-8");
+            msg.setContent(htmlContent, "text/html; charset=UTF-8");
+
+            jakarta.mail.Transport.send(msg);
+            System.out.println("🚀 [Direct SSL SMTP Sent] Dispatched email to: " + toEmail);
+            return true;
+        } catch (Exception e) {
+            System.err.println("⚠️ [Direct SSL SMTP Error] " + e.getMessage());
+            return false;
+        }
     }
 
     private boolean sendViaResend(String toEmail, String subject, String htmlContent) {
