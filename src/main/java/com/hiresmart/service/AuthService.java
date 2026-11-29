@@ -43,6 +43,18 @@ public class AuthService {
 
     @Transactional
     public AuthDtos.AuthResponse register(AuthDtos.RegisterRequest request) {
+        if (request.getEmail() == null || request.getEmail().isBlank()) {
+            throw new IllegalArgumentException("Email address is required.");
+        }
+        if (request.getPassword() == null || request.getPassword().length() < 8) {
+            throw new IllegalArgumentException("Password must be at least 8 characters long.");
+        }
+        if (!request.getPassword().matches(".*[a-zA-Z].*") || !request.getPassword().matches(".*\\d.*")) {
+            throw new IllegalArgumentException("Password must contain at least one letter and one number.");
+        }
+        if (request.getPhone() != null && !request.getPhone().isBlank()) {
+            validatePhoneNumber(request.getPhone());
+        }
         if (userRepository.existsByEmail(request.getEmail().toLowerCase().trim())) {
             throw new IllegalArgumentException("An account with email " + request.getEmail() + " already exists.");
         }
@@ -367,5 +379,39 @@ public class AuthService {
         verification.setExpiresAt(LocalDateTime.now().plusMinutes(15));
         emailVerificationRepository.save(verification);
         return otp;
+    }
+
+    public static void validatePhoneNumber(String rawPhone) {
+        if (rawPhone == null || rawPhone.isBlank()) {
+            throw new IllegalArgumentException("Mobile phone number is required.");
+        }
+        String cleanDigits = rawPhone.replaceAll("\\D", "");
+        if (cleanDigits.length() < 10) {
+            throw new IllegalArgumentException("Invalid phone number: Must be at least 10 digits (received " + cleanDigits.length() + " digits). Short numbers like 12345 are not accepted.");
+        }
+        if (cleanDigits.length() > 15) {
+            throw new IllegalArgumentException("Invalid phone number: Cannot exceed 15 digits.");
+        }
+        // Reject all identical digits (e.g. 0000000000, 1111111111, 9999999999)
+        if (cleanDigits.matches("^(\\d)\\1+$")) {
+            throw new IllegalArgumentException("Invalid mobile phone number: Cannot consist of all identical digits.");
+        }
+        // Reject common dummy test sequences (1234567890, 1234567891, 9876543210, etc.)
+        String[] dummySequences = {
+            "1234567890", "1234567891", "1234567892", "0123456789",
+            "9876543210", "9876543211", "0987654321", "2345678901", "3456789012"
+        };
+        for (String seq : dummySequences) {
+            if (cleanDigits.contains(seq)) {
+                throw new IllegalArgumentException("Dummy sequential numbers like " + seq + " are not allowed. Please enter your real mobile number.");
+            }
+        }
+        // If Indian number (+91 or 10 digits starting with 6-9)
+        if (rawPhone.trim().startsWith("+91") || (cleanDigits.length() == 10 && !rawPhone.trim().startsWith("+"))) {
+            String tenDigits = cleanDigits.length() > 10 ? cleanDigits.substring(cleanDigits.length() - 10) : cleanDigits;
+            if (tenDigits.length() != 10 || !tenDigits.matches("^[6-9]\\d{9}$")) {
+                throw new IllegalArgumentException("Indian mobile numbers must be 10 digits starting with 6, 7, 8, or 9.");
+            }
+        }
     }
 }
