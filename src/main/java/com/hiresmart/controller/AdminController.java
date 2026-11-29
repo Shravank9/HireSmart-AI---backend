@@ -72,6 +72,11 @@ public class AdminController {
         return ResponseEntity.ok(jobRepository.findByApprovalStatus("PENDING_APPROVAL"));
     }
 
+    @GetMapping("/jobs/all")
+    public ResponseEntity<List<Job>> getAllAdminJobs() {
+        return ResponseEntity.ok(jobRepository.findAll());
+    }
+
     @PutMapping("/jobs/{id}/approve")
     public ResponseEntity<?> approveJob(@PathVariable Long id) {
         Job job = jobRepository.findById(id)

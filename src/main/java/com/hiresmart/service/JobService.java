@@ -19,14 +19,17 @@ public class JobService {
     private final JobRepository jobRepository;
     private final RecruiterRepository recruiterRepository;
     private final CompanyRepository companyRepository;
+    private final UserRepository userRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public JobService(JobRepository jobRepository,
                       RecruiterRepository recruiterRepository,
-                      CompanyRepository companyRepository) {
+                      CompanyRepository companyRepository,
+                      UserRepository userRepository) {
         this.jobRepository = jobRepository;
         this.recruiterRepository = recruiterRepository;
         this.companyRepository = companyRepository;
+        this.userRepository = userRepository;
     }
 
     public List<JobDtos.JobResponse> getAllJobs(String search) {
@@ -47,27 +50,54 @@ public class JobService {
 
     @Transactional
     public JobDtos.JobResponse createJob(JobDtos.JobCreateRequest request, Long userId) {
-        Recruiter recruiter = recruiterRepository.findByUserId(userId)
-                .orElseThrow(() -> new IllegalStateException("Only registered recruiters can create jobs."));
+        String companyName = (request.getCompanyName() != null && !request.getCompanyName().isBlank())
+                ? request.getCompanyName().trim() : "Hiring Company";
+
+        Company company = companyRepository.findByName(companyName).orElseGet(() -> {
+            Company c = new Company();
+            c.setName(companyName);
+            c.setIndustry("Technology & Software");
+            return companyRepository.save(c);
+        });
+
+        Recruiter recruiter = recruiterRepository.findByUserId(userId).orElseGet(() -> {
+            User user = userRepository.findById(userId).orElse(null);
+            Recruiter r = new Recruiter();
+            r.setUser(user);
+            r.setCompany(company);
+            return recruiterRepository.save(r);
+        });
+
+        if (recruiter.getCompany() == null || !company.getName().equalsIgnoreCase(recruiter.getCompany().getName())) {
+            recruiter.setCompany(company);
+            recruiter = recruiterRepository.save(recruiter);
+        }
 
         Job job = new Job();
-        job.setCompany(recruiter.getCompany());
+        job.setCompany(company);
         job.setRecruiter(recruiter);
-        job.setTitle(request.getTitle());
-        job.setDepartment(request.getDepartment());
-        job.setDescription(request.getDescription());
-        job.setLocation(request.getLocation());
-        job.setEmploymentType(request.getEmploymentType());
-        job.setExperienceLevel(request.getExperienceLevel());
+        job.setTitle(request.getTitle().trim());
+        job.setDepartment(request.getDepartment() != null ? request.getDepartment().trim() : "Engineering");
+        String desc = (request.getDescription() != null && !request.getDescription().isBlank())
+                ? request.getDescription().trim()
+                : (request.getTitle().trim() + " vacancy at " + company.getName() + ".");
+        job.setDescription(desc);
+        job.setLocation(request.getLocation() != null && !request.getLocation().isBlank() ? request.getLocation().trim() : "Hyderabad, Telangana");
+        job.setEmploymentType(request.getEmploymentType() != null ? request.getEmploymentType() : "FULL_TIME");
+        job.setExperienceLevel(request.getExperienceLevel() != null ? request.getExperienceLevel() : "Fresher / Entry Level (0-1 yrs)");
         job.setMinSalary(request.getMinSalary());
         job.setMaxSalary(request.getMaxSalary());
-        job.setCurrency(request.getCurrency());
+        job.setCurrency(request.getCurrency() != null ? request.getCurrency() : "INR");
         job.setStatus("PENDING");
         job.setApprovalStatus("PENDING_APPROVAL");
-        job.setVacanciesCount(request.getVacanciesCount() != null ? request.getVacanciesCount() : 1);
+        job.setVacanciesCount(request.getVacanciesCount() != null && request.getVacanciesCount() > 0 ? request.getVacanciesCount() : 1);
 
         try {
-            job.setRequiredSkills(objectMapper.writeValueAsString(request.getRequiredSkills()));
+            if (request.getRequiredSkills() != null && !request.getRequiredSkills().isEmpty()) {
+                job.setRequiredSkills(objectMapper.writeValueAsString(request.getRequiredSkills()));
+            } else {
+                job.setRequiredSkills("[\"Core Technical Skills\"]");
+            }
         } catch (JsonProcessingException e) {
             job.setRequiredSkills("[]");
         }

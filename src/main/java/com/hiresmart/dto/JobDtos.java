@@ -10,10 +10,9 @@ public class JobDtos {
         @NotBlank
         private String title;
         private String department;
-        @NotBlank
         private String description;
-        @NotBlank
         private String location;
+        private String companyName;
         private String employmentType = "FULL_TIME";
         private String experienceLevel = "Mid-Senior";
         private BigDecimal minSalary;
@@ -30,6 +29,8 @@ public class JobDtos {
         public void setDescription(String description) { this.description = description; }
         public String getLocation() { return location; }
         public void setLocation(String location) { this.location = location; }
+        public String getCompanyName() { return companyName; }
+        public void setCompanyName(String companyName) { this.companyName = companyName; }
         public String getEmploymentType() { return employmentType; }
         public void setEmploymentType(String employmentType) { this.employmentType = employmentType; }
         public String getExperienceLevel() { return experienceLevel; }
