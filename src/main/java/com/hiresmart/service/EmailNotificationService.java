@@ -51,7 +51,7 @@ public class EmailNotificationService {
     @Async
     public void sendRegistrationOtp(String toEmail, String fullName, String otpCode) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
-        String subject = "HireSmart AI - Account Verification Code: " + otpCode;
+        String subject = "HireSmart AI - Account Verification Code";
         String textBody = "Hi " + greetingName + ",\n\nWelcome to HireSmart AI!\n\nYour 6-digit account verification code is: " + otpCode +
                           "\n\nThis code expires in 15 minutes. Please enter it to activate your account.\n\n" +
                           "Security Notice: Do not share this OTP with anyone.\n\nBest regards,\nHireSmart AI Team";
@@ -101,7 +101,7 @@ public class EmailNotificationService {
     @Async
     public void sendPasswordResetOtp(String toEmail, String fullName, String otpCode) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
-        String subject = "HireSmart AI - Password Reset Code: " + otpCode;
+        String subject = "HireSmart AI - Password Reset Request";
         String textBody = "Hi " + greetingName + ",\n\nWe received a request to reset your password on HireSmart AI.\n\nYour reset code is: " + otpCode +
                           "\n\nThis code expires in 15 minutes. If you did not make this request, please ignore this email.\n\nBest regards,\nHireSmart AI Team";
 
@@ -142,7 +142,7 @@ public class EmailNotificationService {
     @Async
     public void sendLoginOtp(String toEmail, String fullName, String otpCode) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
-        String subject = "🔐 HireSmart AI - Login Verification Code: " + otpCode;
+        String subject = "HireSmart AI - Login Verification";
         String textBody = "Hi " + greetingName + ",\n\nYour 6-digit login verification code for HireSmart AI is: " + otpCode +
                           "\n\nThis code expires in 15 minutes. Enter this code to sign in to your dashboard.\n\n" +
                           "Security Notice: Never share this OTP with anyone.\n\nBest regards,\nHireSmart AI Team";
