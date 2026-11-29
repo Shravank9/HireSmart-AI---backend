@@ -105,7 +105,7 @@ public class AdminController {
 
     private void broadcastJobAlert(Job job) {
         try {
-            List<Candidate> candidates = candidateRepository.findAll();
+            List<User> candidateUsers = userRepository.findByRole("CANDIDATE");
             List<String> requiredSkills = new ArrayList<>();
             try {
                 if (job.getRequiredSkills() != null && !job.getRequiredSkills().isBlank()) {
@@ -116,27 +116,32 @@ public class AdminController {
                 }
             } catch (Exception ignored) {}
 
-            for (Candidate cand : candidates) {
-                if (cand.getUser() == null || cand.getUser().getEmail() == null || cand.getUser().getEmail().isBlank()) {
+            for (User candUser : candidateUsers) {
+                if (candUser.getEmail() == null || candUser.getEmail().isBlank()) {
                     continue;
                 }
-                String email = cand.getUser().getEmail();
-                String name = cand.getUser().getFullName();
+                String email = candUser.getEmail();
+                String name = candUser.getFullName();
                 int matchScore = 88;
                 List<String> matched = new ArrayList<>();
 
-                List<Resume> resumes = resumeRepository.findByCandidateIdOrderByUploadTimestampDesc(cand.getId());
-                if (!resumes.isEmpty() && resumes.get(0).getExtractedText() != null) {
-                    String extracted = resumes.get(0).getExtractedText().toLowerCase();
-                    for (String sk : requiredSkills) {
-                        if (extracted.contains(sk.toLowerCase())) {
-                            matched.add(sk);
+                java.util.Optional<Candidate> candOpt = candidateRepository.findByUserId(candUser.getId());
+                if (candOpt.isPresent()) {
+                    Candidate cand = candOpt.get();
+                    List<Resume> resumes = resumeRepository.findByCandidateIdOrderByUploadTimestampDesc(cand.getId());
+                    if (!resumes.isEmpty() && resumes.get(0).getExtractedText() != null) {
+                        String extracted = resumes.get(0).getExtractedText().toLowerCase();
+                        for (String sk : requiredSkills) {
+                            if (extracted.contains(sk.toLowerCase())) {
+                                matched.add(sk);
+                            }
+                        }
+                        if (!matched.isEmpty()) {
+                            matchScore = Math.min(98, 75 + (matched.size() * 5));
                         }
                     }
-                    if (!matched.isEmpty()) {
-                        matchScore = Math.min(98, 75 + (matched.size() * 5));
-                    }
-                } else if (!requiredSkills.isEmpty()) {
+                }
+                if (matched.isEmpty() && !requiredSkills.isEmpty()) {
                     matched = requiredSkills.subList(0, Math.min(3, requiredSkills.size()));
                 }
 

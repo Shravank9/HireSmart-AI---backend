@@ -142,4 +142,53 @@ public class AuthController {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
+
+    @PostMapping("/notify-login")
+    public ResponseEntity<?> notifyLogin(@RequestBody AuthDtos.NotifyLoginRequest request, HttpServletRequest httpRequest) {
+        if (request == null || request.getEmail() == null || request.getEmail().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
+        }
+        try {
+            String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "";
+            String xff = httpRequest != null ? httpRequest.getHeader("X-Forwarded-For") : null;
+            String ip = (xff != null && !xff.isBlank()) ? xff.split(",")[0].trim() : (httpRequest != null ? httpRequest.getRemoteAddr() : "127.0.0.1");
+            DeviceParserUtil.DeviceInfo deviceInfo = DeviceParserUtil.parseUserAgent(userAgent, request.getDeviceModel());
+            emailNotificationService.sendLoginSecurityAlert(
+                request.getEmail(),
+                request.getFullName(),
+                deviceInfo.getDeviceModel(),
+                deviceInfo.getOs(),
+                deviceInfo.getBrowser(),
+                ip
+            );
+            return ResponseEntity.ok(Map.of("message", "Login notification dispatched"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(Map.of("warning", "Notification failed: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/profile-updated")
+    public ResponseEntity<?> profileUpdated(@RequestBody AuthDtos.ProfileUpdatedNotificationRequest request, HttpServletRequest httpRequest) {
+        if (request == null || request.getEmail() == null || request.getEmail().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
+        }
+        try {
+            String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "";
+            String xff = httpRequest != null ? httpRequest.getHeader("X-Forwarded-For") : null;
+            String ip = (xff != null && !xff.isBlank()) ? xff.split(",")[0].trim() : (httpRequest != null ? httpRequest.getRemoteAddr() : "127.0.0.1");
+            DeviceParserUtil.DeviceInfo deviceInfo = DeviceParserUtil.parseUserAgent(userAgent, request.getDeviceModel());
+            emailNotificationService.sendProfileUpdatedAlert(
+                request.getEmail(),
+                request.getFullName(),
+                request.getUpdatedFields(),
+                deviceInfo.getDeviceModel(),
+                deviceInfo.getOs(),
+                deviceInfo.getBrowser(),
+                ip
+            );
+            return ResponseEntity.ok(Map.of("message", "Profile update notification dispatched"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(Map.of("warning", "Notification failed: " + e.getMessage()));
+        }
+    }
 }

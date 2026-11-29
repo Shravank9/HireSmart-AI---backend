@@ -230,4 +230,36 @@ public class AuthDtos {
         public String getCgpa() { return cgpa; }
         public void setCgpa(String cgpa) { this.cgpa = cgpa; }
     }
+
+    public static class NotifyLoginRequest {
+        private String email;
+        private String fullName;
+        private String role;
+        private String deviceModel;
+
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
+        public String getFullName() { return fullName; }
+        public void setFullName(String fullName) { this.fullName = fullName; }
+        public String getRole() { return role; }
+        public void setRole(String role) { this.role = role; }
+        public String getDeviceModel() { return deviceModel; }
+        public void setDeviceModel(String deviceModel) { this.deviceModel = deviceModel; }
+    }
+
+    public static class ProfileUpdatedNotificationRequest {
+        private String email;
+        private String fullName;
+        private java.util.List<String> updatedFields;
+        private String deviceModel;
+
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
+        public String getFullName() { return fullName; }
+        public void setFullName(String fullName) { this.fullName = fullName; }
+        public java.util.List<String> getUpdatedFields() { return updatedFields; }
+        public void setUpdatedFields(java.util.List<String> updatedFields) { this.updatedFields = updatedFields; }
+        public String getDeviceModel() { return deviceModel; }
+        public void setDeviceModel(String deviceModel) { this.deviceModel = deviceModel; }
+    }
 }

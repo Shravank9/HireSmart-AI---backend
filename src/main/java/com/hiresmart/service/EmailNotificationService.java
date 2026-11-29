@@ -95,6 +95,85 @@ public class EmailNotificationService {
     }
 
     @Async
+    public void sendProfileUpdatedAlert(String toEmail, String fullName, List<String> updatedFields, String deviceModel, String os, String browser, String ipAddress) {
+        String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
+        String cleanDevice = (deviceModel != null && !deviceModel.isBlank()) ? deviceModel.trim() : "Personal Computer / Smartphone";
+        String cleanOs = (os != null && !os.isBlank()) ? os.trim() : "Standard OS";
+        String cleanBrowser = (browser != null && !browser.isBlank()) ? browser.trim() : "Web Browser";
+        String cleanIp = (ipAddress != null && !ipAddress.isBlank() && !ipAddress.equals("0:0:0:0:0:0:0:1")) ? ipAddress.trim() : "127.0.0.1 (Local Client)";
+        String timestamp = java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a 'IST'")
+                .format(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
+
+        String subject = "🔔 HireSmart AI — Security Notification: Profile Details Updated";
+
+        StringBuilder fieldsList = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                fieldsList.append("• ").append(f).append("\n");
+            }
+        } else {
+            fieldsList.append("• Personal information & educational credentials\n");
+        }
+
+        StringBuilder htmlBadges = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ ").append(f).append("</span> ");
+            }
+        } else {
+            htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ Profile Information</span>");
+        }
+
+        String textBody = "Hi " + greetingName + ",\n\n"
+                + "This is a security notification to confirm that your HireSmart AI profile details were successfully updated.\n\n"
+                + "Updated Sections:\n" + fieldsList.toString() + "\n"
+                + "Session Details:\n"
+                + "• Device Model: " + cleanDevice + "\n"
+                + "• Operating System: " + cleanOs + "\n"
+                + "• Web Client: " + cleanBrowser + "\n"
+                + "• Client IP: " + cleanIp + "\n"
+                + "• Timestamp: " + timestamp + "\n\n"
+                + "If you made these changes, no further action is needed.\n\n"
+                + "Best regards,\nHireSmart AI Platform Security";
+
+        String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 580px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #10b981, #06b6d4, #2563eb);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 12px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Security & Account Notifications</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 12px 36px 32px;\">"
+                + "<div style=\"background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9999px; padding: 5px 12px; margin-bottom: 16px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.8px;\">✓ Profile Updated</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 8px; font-size: 19px; font-weight: 800; color: #0f172a;\">Hi " + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #475569;\">"
+                + "Your <strong>HireSmart AI</strong> profile was updated successfully. The following sections were modified:"
+                + "</p>"
+                + "<div style=\"margin-bottom: 20px;\">" + htmlBadges.toString() + "</div>"
+                + "<div style=\"background: linear-gradient(135deg, #f8fafc, #f1f5f9); border: 1px solid #cbd5e1; border-radius: 16px; padding: 22px; margin-bottom: 20px;\">"
+                + "<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"font-size: 13px; color: #334155;\">"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600; width: 40%;\">📱 Device Model:</td><td style=\"padding: 6px 0; font-weight: 800; color: #1d4ed8;\">" + cleanDevice + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🖥️ Operating System:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanOs + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🌐 Web Client:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanBrowser + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🛡️ Client IP:</td><td style=\"padding: 6px 0; font-family: monospace; font-weight: 700; color: #0f172a;\">" + cleanIp + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🕒 Date & Time:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + timestamp + "</td></tr>"
+                + "</table>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; color: #64748b; line-height: 1.5;\">"
+                + "If you made these changes, you can safely disregard this email. If you did not update your profile, please review your account immediately."
+                + "</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong> • HireSmart AI Security Cloud</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
+
+        sendEmailDirect(toEmail, subject, textBody, htmlContent);
+    }
+
+    @Async
     public void sendRegistrationOtp(String toEmail, String otpCode) {
         sendRegistrationOtp(toEmail, null, otpCode);
     }
@@ -145,6 +224,85 @@ public class EmailNotificationService {
     }
 
     @Async
+    public void sendProfileUpdatedAlert(String toEmail, String fullName, List<String> updatedFields, String deviceModel, String os, String browser, String ipAddress) {
+        String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
+        String cleanDevice = (deviceModel != null && !deviceModel.isBlank()) ? deviceModel.trim() : "Personal Computer / Smartphone";
+        String cleanOs = (os != null && !os.isBlank()) ? os.trim() : "Standard OS";
+        String cleanBrowser = (browser != null && !browser.isBlank()) ? browser.trim() : "Web Browser";
+        String cleanIp = (ipAddress != null && !ipAddress.isBlank() && !ipAddress.equals("0:0:0:0:0:0:0:1")) ? ipAddress.trim() : "127.0.0.1 (Local Client)";
+        String timestamp = java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a 'IST'")
+                .format(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
+
+        String subject = "🔔 HireSmart AI — Security Notification: Profile Details Updated";
+
+        StringBuilder fieldsList = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                fieldsList.append("• ").append(f).append("\n");
+            }
+        } else {
+            fieldsList.append("• Personal information & educational credentials\n");
+        }
+
+        StringBuilder htmlBadges = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ ").append(f).append("</span> ");
+            }
+        } else {
+            htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ Profile Information</span>");
+        }
+
+        String textBody = "Hi " + greetingName + ",\n\n"
+                + "This is a security notification to confirm that your HireSmart AI profile details were successfully updated.\n\n"
+                + "Updated Sections:\n" + fieldsList.toString() + "\n"
+                + "Session Details:\n"
+                + "• Device Model: " + cleanDevice + "\n"
+                + "• Operating System: " + cleanOs + "\n"
+                + "• Web Client: " + cleanBrowser + "\n"
+                + "• Client IP: " + cleanIp + "\n"
+                + "• Timestamp: " + timestamp + "\n\n"
+                + "If you made these changes, no further action is needed.\n\n"
+                + "Best regards,\nHireSmart AI Platform Security";
+
+        String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 580px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #10b981, #06b6d4, #2563eb);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 12px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Security & Account Notifications</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 12px 36px 32px;\">"
+                + "<div style=\"background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9999px; padding: 5px 12px; margin-bottom: 16px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.8px;\">✓ Profile Updated</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 8px; font-size: 19px; font-weight: 800; color: #0f172a;\">Hi " + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #475569;\">"
+                + "Your <strong>HireSmart AI</strong> profile was updated successfully. The following sections were modified:"
+                + "</p>"
+                + "<div style=\"margin-bottom: 20px;\">" + htmlBadges.toString() + "</div>"
+                + "<div style=\"background: linear-gradient(135deg, #f8fafc, #f1f5f9); border: 1px solid #cbd5e1; border-radius: 16px; padding: 22px; margin-bottom: 20px;\">"
+                + "<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"font-size: 13px; color: #334155;\">"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600; width: 40%;\">📱 Device Model:</td><td style=\"padding: 6px 0; font-weight: 800; color: #1d4ed8;\">" + cleanDevice + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🖥️ Operating System:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanOs + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🌐 Web Client:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanBrowser + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🛡️ Client IP:</td><td style=\"padding: 6px 0; font-family: monospace; font-weight: 700; color: #0f172a;\">" + cleanIp + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🕒 Date & Time:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + timestamp + "</td></tr>"
+                + "</table>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; color: #64748b; line-height: 1.5;\">"
+                + "If you made these changes, you can safely disregard this email. If you did not update your profile, please review your account immediately."
+                + "</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong> • HireSmart AI Security Cloud</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
+
+        sendEmailDirect(toEmail, subject, textBody, htmlContent);
+    }
+
+    @Async
     public void sendLoginOtp(String toEmail, String fullName, String otpCode) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
         String subject = "HireSmart AI - Login Verification";
@@ -188,6 +346,85 @@ public class EmailNotificationService {
         System.out.println("==================================================");
         System.out.println("[LOGIN OTP] Code: " + otpCode + " for: " + toEmail + " (" + greetingName + ")");
         System.out.println("==================================================");
+
+        sendEmailDirect(toEmail, subject, textBody, htmlContent);
+    }
+
+    @Async
+    public void sendProfileUpdatedAlert(String toEmail, String fullName, List<String> updatedFields, String deviceModel, String os, String browser, String ipAddress) {
+        String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
+        String cleanDevice = (deviceModel != null && !deviceModel.isBlank()) ? deviceModel.trim() : "Personal Computer / Smartphone";
+        String cleanOs = (os != null && !os.isBlank()) ? os.trim() : "Standard OS";
+        String cleanBrowser = (browser != null && !browser.isBlank()) ? browser.trim() : "Web Browser";
+        String cleanIp = (ipAddress != null && !ipAddress.isBlank() && !ipAddress.equals("0:0:0:0:0:0:0:1")) ? ipAddress.trim() : "127.0.0.1 (Local Client)";
+        String timestamp = java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a 'IST'")
+                .format(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
+
+        String subject = "🔔 HireSmart AI — Security Notification: Profile Details Updated";
+
+        StringBuilder fieldsList = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                fieldsList.append("• ").append(f).append("\n");
+            }
+        } else {
+            fieldsList.append("• Personal information & educational credentials\n");
+        }
+
+        StringBuilder htmlBadges = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ ").append(f).append("</span> ");
+            }
+        } else {
+            htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ Profile Information</span>");
+        }
+
+        String textBody = "Hi " + greetingName + ",\n\n"
+                + "This is a security notification to confirm that your HireSmart AI profile details were successfully updated.\n\n"
+                + "Updated Sections:\n" + fieldsList.toString() + "\n"
+                + "Session Details:\n"
+                + "• Device Model: " + cleanDevice + "\n"
+                + "• Operating System: " + cleanOs + "\n"
+                + "• Web Client: " + cleanBrowser + "\n"
+                + "• Client IP: " + cleanIp + "\n"
+                + "• Timestamp: " + timestamp + "\n\n"
+                + "If you made these changes, no further action is needed.\n\n"
+                + "Best regards,\nHireSmart AI Platform Security";
+
+        String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 580px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #10b981, #06b6d4, #2563eb);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 12px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Security & Account Notifications</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 12px 36px 32px;\">"
+                + "<div style=\"background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9999px; padding: 5px 12px; margin-bottom: 16px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.8px;\">✓ Profile Updated</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 8px; font-size: 19px; font-weight: 800; color: #0f172a;\">Hi " + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #475569;\">"
+                + "Your <strong>HireSmart AI</strong> profile was updated successfully. The following sections were modified:"
+                + "</p>"
+                + "<div style=\"margin-bottom: 20px;\">" + htmlBadges.toString() + "</div>"
+                + "<div style=\"background: linear-gradient(135deg, #f8fafc, #f1f5f9); border: 1px solid #cbd5e1; border-radius: 16px; padding: 22px; margin-bottom: 20px;\">"
+                + "<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"font-size: 13px; color: #334155;\">"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600; width: 40%;\">📱 Device Model:</td><td style=\"padding: 6px 0; font-weight: 800; color: #1d4ed8;\">" + cleanDevice + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🖥️ Operating System:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanOs + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🌐 Web Client:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanBrowser + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🛡️ Client IP:</td><td style=\"padding: 6px 0; font-family: monospace; font-weight: 700; color: #0f172a;\">" + cleanIp + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🕒 Date & Time:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + timestamp + "</td></tr>"
+                + "</table>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; color: #64748b; line-height: 1.5;\">"
+                + "If you made these changes, you can safely disregard this email. If you did not update your profile, please review your account immediately."
+                + "</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong> • HireSmart AI Security Cloud</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
 
         sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
@@ -260,6 +497,85 @@ public class EmailNotificationService {
         System.out.println("==================================================");
         System.out.println("[WELCOME EMAIL DISPATCH] Sent to: " + toEmail + " (" + greetingName + ")");
         System.out.println("==================================================");
+
+        sendEmailDirect(toEmail, subject, textBody, htmlContent);
+    }
+
+    @Async
+    public void sendProfileUpdatedAlert(String toEmail, String fullName, List<String> updatedFields, String deviceModel, String os, String browser, String ipAddress) {
+        String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
+        String cleanDevice = (deviceModel != null && !deviceModel.isBlank()) ? deviceModel.trim() : "Personal Computer / Smartphone";
+        String cleanOs = (os != null && !os.isBlank()) ? os.trim() : "Standard OS";
+        String cleanBrowser = (browser != null && !browser.isBlank()) ? browser.trim() : "Web Browser";
+        String cleanIp = (ipAddress != null && !ipAddress.isBlank() && !ipAddress.equals("0:0:0:0:0:0:0:1")) ? ipAddress.trim() : "127.0.0.1 (Local Client)";
+        String timestamp = java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a 'IST'")
+                .format(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
+
+        String subject = "🔔 HireSmart AI — Security Notification: Profile Details Updated";
+
+        StringBuilder fieldsList = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                fieldsList.append("• ").append(f).append("\n");
+            }
+        } else {
+            fieldsList.append("• Personal information & educational credentials\n");
+        }
+
+        StringBuilder htmlBadges = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ ").append(f).append("</span> ");
+            }
+        } else {
+            htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ Profile Information</span>");
+        }
+
+        String textBody = "Hi " + greetingName + ",\n\n"
+                + "This is a security notification to confirm that your HireSmart AI profile details were successfully updated.\n\n"
+                + "Updated Sections:\n" + fieldsList.toString() + "\n"
+                + "Session Details:\n"
+                + "• Device Model: " + cleanDevice + "\n"
+                + "• Operating System: " + cleanOs + "\n"
+                + "• Web Client: " + cleanBrowser + "\n"
+                + "• Client IP: " + cleanIp + "\n"
+                + "• Timestamp: " + timestamp + "\n\n"
+                + "If you made these changes, no further action is needed.\n\n"
+                + "Best regards,\nHireSmart AI Platform Security";
+
+        String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 580px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #10b981, #06b6d4, #2563eb);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 12px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Security & Account Notifications</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 12px 36px 32px;\">"
+                + "<div style=\"background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9999px; padding: 5px 12px; margin-bottom: 16px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.8px;\">✓ Profile Updated</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 8px; font-size: 19px; font-weight: 800; color: #0f172a;\">Hi " + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #475569;\">"
+                + "Your <strong>HireSmart AI</strong> profile was updated successfully. The following sections were modified:"
+                + "</p>"
+                + "<div style=\"margin-bottom: 20px;\">" + htmlBadges.toString() + "</div>"
+                + "<div style=\"background: linear-gradient(135deg, #f8fafc, #f1f5f9); border: 1px solid #cbd5e1; border-radius: 16px; padding: 22px; margin-bottom: 20px;\">"
+                + "<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"font-size: 13px; color: #334155;\">"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600; width: 40%;\">📱 Device Model:</td><td style=\"padding: 6px 0; font-weight: 800; color: #1d4ed8;\">" + cleanDevice + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🖥️ Operating System:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanOs + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🌐 Web Client:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanBrowser + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🛡️ Client IP:</td><td style=\"padding: 6px 0; font-family: monospace; font-weight: 700; color: #0f172a;\">" + cleanIp + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🕒 Date & Time:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + timestamp + "</td></tr>"
+                + "</table>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; color: #64748b; line-height: 1.5;\">"
+                + "If you made these changes, you can safely disregard this email. If you did not update your profile, please review your account immediately."
+                + "</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong> • HireSmart AI Security Cloud</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
 
         sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
@@ -458,6 +774,85 @@ public class EmailNotificationService {
     }
 
     @Async
+    public void sendProfileUpdatedAlert(String toEmail, String fullName, List<String> updatedFields, String deviceModel, String os, String browser, String ipAddress) {
+        String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
+        String cleanDevice = (deviceModel != null && !deviceModel.isBlank()) ? deviceModel.trim() : "Personal Computer / Smartphone";
+        String cleanOs = (os != null && !os.isBlank()) ? os.trim() : "Standard OS";
+        String cleanBrowser = (browser != null && !browser.isBlank()) ? browser.trim() : "Web Browser";
+        String cleanIp = (ipAddress != null && !ipAddress.isBlank() && !ipAddress.equals("0:0:0:0:0:0:0:1")) ? ipAddress.trim() : "127.0.0.1 (Local Client)";
+        String timestamp = java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a 'IST'")
+                .format(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
+
+        String subject = "🔔 HireSmart AI — Security Notification: Profile Details Updated";
+
+        StringBuilder fieldsList = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                fieldsList.append("• ").append(f).append("\n");
+            }
+        } else {
+            fieldsList.append("• Personal information & educational credentials\n");
+        }
+
+        StringBuilder htmlBadges = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ ").append(f).append("</span> ");
+            }
+        } else {
+            htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ Profile Information</span>");
+        }
+
+        String textBody = "Hi " + greetingName + ",\n\n"
+                + "This is a security notification to confirm that your HireSmart AI profile details were successfully updated.\n\n"
+                + "Updated Sections:\n" + fieldsList.toString() + "\n"
+                + "Session Details:\n"
+                + "• Device Model: " + cleanDevice + "\n"
+                + "• Operating System: " + cleanOs + "\n"
+                + "• Web Client: " + cleanBrowser + "\n"
+                + "• Client IP: " + cleanIp + "\n"
+                + "• Timestamp: " + timestamp + "\n\n"
+                + "If you made these changes, no further action is needed.\n\n"
+                + "Best regards,\nHireSmart AI Platform Security";
+
+        String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 580px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #10b981, #06b6d4, #2563eb);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 12px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Security & Account Notifications</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 12px 36px 32px;\">"
+                + "<div style=\"background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9999px; padding: 5px 12px; margin-bottom: 16px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.8px;\">✓ Profile Updated</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 8px; font-size: 19px; font-weight: 800; color: #0f172a;\">Hi " + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #475569;\">"
+                + "Your <strong>HireSmart AI</strong> profile was updated successfully. The following sections were modified:"
+                + "</p>"
+                + "<div style=\"margin-bottom: 20px;\">" + htmlBadges.toString() + "</div>"
+                + "<div style=\"background: linear-gradient(135deg, #f8fafc, #f1f5f9); border: 1px solid #cbd5e1; border-radius: 16px; padding: 22px; margin-bottom: 20px;\">"
+                + "<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"font-size: 13px; color: #334155;\">"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600; width: 40%;\">📱 Device Model:</td><td style=\"padding: 6px 0; font-weight: 800; color: #1d4ed8;\">" + cleanDevice + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🖥️ Operating System:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanOs + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🌐 Web Client:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanBrowser + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🛡️ Client IP:</td><td style=\"padding: 6px 0; font-family: monospace; font-weight: 700; color: #0f172a;\">" + cleanIp + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🕒 Date & Time:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + timestamp + "</td></tr>"
+                + "</table>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; color: #64748b; line-height: 1.5;\">"
+                + "If you made these changes, you can safely disregard this email. If you did not update your profile, please review your account immediately."
+                + "</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong> • HireSmart AI Security Cloud</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
+
+        sendEmailDirect(toEmail, subject, textBody, htmlContent);
+    }
+
+    @Async
     public void sendLoginSecurityAlert(String toEmail, String fullName, String deviceModel, String os, String browser, String ipAddress) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
         String cleanDevice = (deviceModel != null && !deviceModel.isBlank()) ? deviceModel.trim() : "Standard Client Device";
@@ -520,6 +915,85 @@ public class EmailNotificationService {
         System.out.println("==================================================");
         System.out.println("[LOGIN SECURITY ALERT] Sent to: " + toEmail + " from device: " + cleanDevice);
         System.out.println("==================================================");
+
+        sendEmailDirect(toEmail, subject, textBody, htmlContent);
+    }
+
+    @Async
+    public void sendProfileUpdatedAlert(String toEmail, String fullName, List<String> updatedFields, String deviceModel, String os, String browser, String ipAddress) {
+        String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
+        String cleanDevice = (deviceModel != null && !deviceModel.isBlank()) ? deviceModel.trim() : "Personal Computer / Smartphone";
+        String cleanOs = (os != null && !os.isBlank()) ? os.trim() : "Standard OS";
+        String cleanBrowser = (browser != null && !browser.isBlank()) ? browser.trim() : "Web Browser";
+        String cleanIp = (ipAddress != null && !ipAddress.isBlank() && !ipAddress.equals("0:0:0:0:0:0:0:1")) ? ipAddress.trim() : "127.0.0.1 (Local Client)";
+        String timestamp = java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a 'IST'")
+                .format(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
+
+        String subject = "🔔 HireSmart AI — Security Notification: Profile Details Updated";
+
+        StringBuilder fieldsList = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                fieldsList.append("• ").append(f).append("\n");
+            }
+        } else {
+            fieldsList.append("• Personal information & educational credentials\n");
+        }
+
+        StringBuilder htmlBadges = new StringBuilder();
+        if (updatedFields != null && !updatedFields.isEmpty()) {
+            for (String f : updatedFields) {
+                htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ ").append(f).append("</span> ");
+            }
+        } else {
+            htmlBadges.append("<span style=\"display: inline-block; background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ Profile Information</span>");
+        }
+
+        String textBody = "Hi " + greetingName + ",\n\n"
+                + "This is a security notification to confirm that your HireSmart AI profile details were successfully updated.\n\n"
+                + "Updated Sections:\n" + fieldsList.toString() + "\n"
+                + "Session Details:\n"
+                + "• Device Model: " + cleanDevice + "\n"
+                + "• Operating System: " + cleanOs + "\n"
+                + "• Web Client: " + cleanBrowser + "\n"
+                + "• Client IP: " + cleanIp + "\n"
+                + "• Timestamp: " + timestamp + "\n\n"
+                + "If you made these changes, no further action is needed.\n\n"
+                + "Best regards,\nHireSmart AI Platform Security";
+
+        String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 580px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #10b981, #06b6d4, #2563eb);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 12px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Security & Account Notifications</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 12px 36px 32px;\">"
+                + "<div style=\"background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9999px; padding: 5px 12px; margin-bottom: 16px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.8px;\">✓ Profile Updated</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 8px; font-size: 19px; font-weight: 800; color: #0f172a;\">Hi " + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: #475569;\">"
+                + "Your <strong>HireSmart AI</strong> profile was updated successfully. The following sections were modified:"
+                + "</p>"
+                + "<div style=\"margin-bottom: 20px;\">" + htmlBadges.toString() + "</div>"
+                + "<div style=\"background: linear-gradient(135deg, #f8fafc, #f1f5f9); border: 1px solid #cbd5e1; border-radius: 16px; padding: 22px; margin-bottom: 20px;\">"
+                + "<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"font-size: 13px; color: #334155;\">"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600; width: 40%;\">📱 Device Model:</td><td style=\"padding: 6px 0; font-weight: 800; color: #1d4ed8;\">" + cleanDevice + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🖥️ Operating System:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanOs + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🌐 Web Client:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanBrowser + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🛡️ Client IP:</td><td style=\"padding: 6px 0; font-family: monospace; font-weight: 700; color: #0f172a;\">" + cleanIp + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🕒 Date & Time:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + timestamp + "</td></tr>"
+                + "</table>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 16px; font-size: 13px; color: #64748b; line-height: 1.5;\">"
+                + "If you made these changes, you can safely disregard this email. If you did not update your profile, please review your account immediately."
+                + "</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong> • HireSmart AI Security Cloud</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
 
         sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
