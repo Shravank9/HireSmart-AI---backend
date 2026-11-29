@@ -111,12 +111,7 @@ public class EmailNotificationService {
     }
 
     private void sendEmailDirect(String toEmail, String subject, String body, String htmlContent) {
-        // 1. Try Resend Transactional Email API First
-        if (sendViaResend(toEmail, subject, htmlContent)) {
-            return;
-        }
-
-        // 2. Fallback to JavaMailSender (SMTP)
+        // 1. Try Direct Gmail SMTP First (Sends from hiresmartai22@gmail.com to any recipient worldwide)
         try {
             if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
                 MimeMessage mimeMessage = mailSender.createMimeMessage();
@@ -132,16 +127,24 @@ public class EmailNotificationService {
                 helper.setSubject(subject);
                 helper.setText(body, htmlContent);
                 mailSender.send(mimeMessage);
-                System.out.println("[Email Sent] Successfully dispatched interview invitation from HireSmart AI to: " + toEmail);
+                System.out.println("🚀 [Email Sent] Successfully dispatched interview invitation from " + fromEmail + " to: " + toEmail);
+                return;
             }
         } catch (Exception e) {
-            System.err.println("[Email Fallback] SMTP failed: " + e.getMessage());
-            System.out.println("--------------------------------------------------");
-            System.out.println("TO: " + toEmail);
-            System.out.println("SUBJECT: " + subject);
-            System.out.println("BODY:\n" + body);
-            System.out.println("--------------------------------------------------");
+            System.err.println("⚠️ [Gmail SMTP Error] " + e.getMessage());
         }
+
+        // 2. Fallback to Resend Transactional Email API
+        if (sendViaResend(toEmail, subject, htmlContent)) {
+            return;
+        }
+
+        // 3. Fallback to Console
+        System.out.println("--------------------------------------------------");
+        System.out.println("TO: " + toEmail);
+        System.out.println("SUBJECT: " + subject);
+        System.out.println("BODY:\n" + body);
+        System.out.println("--------------------------------------------------");
     }
 
     @Async
@@ -172,12 +175,7 @@ public class EmailNotificationService {
             + "<p style=\"color: #94a3b8; font-size: 11px; text-align: center; margin: 0;\">© 2026 HireSmart AI. All rights reserved.</p>"
             + "</div>";
 
-        // 1. Try Resend Transactional Email API First
-        if (sendViaResend(toEmail, subject, htmlContent)) {
-            return;
-        }
-
-        // 2. Fallback to JavaMailSender (SMTP)
+        // 1. Try Direct Gmail SMTP First (Sends from hiresmartai22@gmail.com to any recipient worldwide)
         try {
             if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
                 MimeMessage mimeMessage = mailSender.createMimeMessage();
@@ -193,16 +191,25 @@ public class EmailNotificationService {
                 helper.setSubject(subject);
                 helper.setText(body, htmlContent);
                 mailSender.send(mimeMessage);
-                System.out.println("[Email Sent] Successfully dispatched email from HireSmart AI to: " + toEmail);
+                System.out.println("🚀 [Email Sent] Successfully dispatched email from " + fromEmail + " to: " + toEmail);
+                return;
             }
         } catch (Exception e) {
-            System.err.println("[Email Fallback] SMTP failed: " + e.getMessage());
-            System.out.println("--------------------------------------------------");
-            System.out.println("TO: " + toEmail);
-            System.out.println("SUBJECT: " + subject);
-            System.out.println("BODY:\n" + body);
-            System.out.println("--------------------------------------------------");
+            System.err.println("⚠️ [Gmail SMTP Error] " + e.getMessage());
         }
+
+        // 2. Fallback to Resend Transactional Email API
+        if (sendViaResend(toEmail, subject, htmlContent)) {
+            return;
+        }
+
+        // 3. Fallback to Console
+        System.out.println("--------------------------------------------------");
+        System.out.println("TO: " + toEmail);
+        System.out.println("SUBJECT: " + subject);
+        System.out.println("BODY:\n" + body);
+        System.out.println("--------------------------------------------------");
+    }
     }
 
     private boolean sendViaResend(String toEmail, String subject, String htmlContent) {
