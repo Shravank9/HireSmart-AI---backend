@@ -27,17 +27,28 @@ public class RecruiterController {
     private final RecruiterRepository recruiterRepository;
     private final InterviewRepository interviewRepository;
     private final EmailNotificationService emailNotificationService;
+    private final com.hiresmart.service.JobService jobService;
 
     public RecruiterController(DashboardAnalyticsService analyticsService,
                                ApplicationService applicationService,
                                RecruiterRepository recruiterRepository,
                                InterviewRepository interviewRepository,
-                               EmailNotificationService emailNotificationService) {
+                               EmailNotificationService emailNotificationService,
+                               com.hiresmart.service.JobService jobService) {
         this.analyticsService = analyticsService;
         this.applicationService = applicationService;
         this.recruiterRepository = recruiterRepository;
         this.interviewRepository = interviewRepository;
         this.emailNotificationService = emailNotificationService;
+        this.jobService = jobService;
+    }
+
+    @GetMapping("/jobs")
+    @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
+    public ResponseEntity<List<com.hiresmart.dto.JobDtos.JobResponse>> getMyJobs(Authentication authentication) {
+        Claims claims = (Claims) authentication.getDetails();
+        Long userId = claims.get("userId", Long.class);
+        return ResponseEntity.ok(jobService.getJobsForRecruiter(userId));
     }
 
     @GetMapping("/dashboard")

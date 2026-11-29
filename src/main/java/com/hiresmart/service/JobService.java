@@ -112,7 +112,17 @@ public class JobService {
                 .collect(Collectors.toList());
     }
 
-    private JobDtos.JobResponse mapToDto(Job job) {
+    public List<JobDtos.JobResponse> getJobsForRecruiter(Long userId) {
+        Recruiter recruiter = recruiterRepository.findByUserId(userId).orElse(null);
+        if (recruiter != null && recruiter.getCompany() != null) {
+            return getJobsByCompany(recruiter.getCompany().getId());
+        }
+        return jobRepository.findAll().stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+    }
+
+    public JobDtos.JobResponse mapToDto(Job job) {
         JobDtos.JobResponse dto = new JobDtos.JobResponse();
         dto.setId(job.getId());
         dto.setTitle(job.getTitle());
