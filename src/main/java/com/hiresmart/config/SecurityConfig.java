@@ -55,6 +55,7 @@ public class SecurityConfig {
                     "/api/auth/**",
                     "/api/jobs",
                     "/api/jobs/**",
+                    "/api/ai/**",
                     "/api/resumes/download/**",
                     "/api/recruiter/interviews",
                     "/h2-console/**",
@@ -64,7 +65,7 @@ public class SecurityConfig {
                 ).permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/recruiter/**").hasAnyRole("RECRUITER", "ADMIN")
-                .requestMatchers("/api/applications/**", "/api/resumes/**", "/api/ai/**").authenticated()
+                .requestMatchers("/api/applications/**", "/api/resumes/**").authenticated()
                 .anyRequest().authenticated()
             );
 

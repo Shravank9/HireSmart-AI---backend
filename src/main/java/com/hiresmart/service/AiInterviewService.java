@@ -208,28 +208,28 @@ public class AiInterviewService {
     }
 
     private AiDtos.InterviewEvaluationDto callGeminiForEvaluation(String transcript, String key) throws Exception {
-        String prompt = "You are an expert, highly objective AI technical recruiter and engineering hiring director.\n" +
+        String prompt = "You are an expert AI technical recruiter and engineering hiring director.\n" +
                 "Evaluate this candidate's interview responses below:\n" +
                 "\"\"\"\n" + transcript + "\n\"\"\"\n\n" +
                 "CRITICAL SCORING RULES:\n" +
                 "1. Strictly analyze what the candidate ACTUALLY answered.\n" +
-                "2. If the candidate SKIPPED questions, said 'skip', gave trivial responses ('idk', 'pass', 'no answer'), or left questions blank / 'No response recorded', you MUST assign a failing score between 0.0 and 20.0 for those questions.\n" +
-                "3. If ALL or MOST questions were skipped or unanswered, overallScore, technicalScore, clarityScore, and relevanceScore MUST be strictly between 5.0 and 25.0. NEVER award 70%+ to a candidate who skipped questions!\n" +
+                "2. If the candidate SKIPPED questions, said 'skip', gave trivial responses ('idk', 'pass', 'no answer'), or left questions blank / 'No response recorded' / '(Candidate skipped this question without answering)', you MUST assign a failing score between 0.0 and 10.0 for those questions.\n" +
+                "3. If ALL or MOST questions were skipped or unanswered, overallScore, technicalScore, clarityScore, and relevanceScore MUST be strictly between 5.0 and 10.0. NEVER award passing scores (50%+) to a candidate who skipped questions!\n" +
                 "4. In 'strengths', if questions were skipped, do NOT hallucinate technical depth or architecture. State truthfully: 'Candidate participated in the session but did not submit technical answers.'\n" +
                 "5. In 'areasForImprovement', state explicitly: 'Candidate skipped the technical questions. Must provide detailed verbal or typed architectural solutions.'\n" +
                 "6. Only award high scores (70-95%) if the candidate actually articulated real technical concepts, frameworks, trade-offs, and metrics.\n\n" +
                 "Respond ONLY with a valid JSON object matching this schema:\n" +
                 "{\n" +
-                "  \"technicalScore\": 15.0,\n" +
-                "  \"clarityScore\": 20.0,\n" +
-                "  \"relevanceScore\": 15.0,\n" +
-                "  \"overallScore\": 16.7,\n" +
+                "  \"technicalScore\": 10.0,\n" +
+                "  \"clarityScore\": 10.0,\n" +
+                "  \"relevanceScore\": 10.0,\n" +
+                "  \"overallScore\": 10.0,\n" +
                 "  \"strengths\": [\"...\"],\n" +
                 "  \"areasForImprovement\": [\"...\"],\n" +
                 "  \"summary\": \"...\"\n" +
                 "}";
 
-        String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=" + key.trim();
+        String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + key.trim();
         Map<String, Object> contentMap = Map.of("parts", List.of(Map.of("text", prompt)));
         Map<String, Object> requestBodyMap = Map.of("contents", List.of(contentMap));
         String jsonPayload = objectMapper.writeValueAsString(requestBodyMap);
