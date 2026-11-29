@@ -34,7 +34,7 @@ public class JobService {
         if (search != null && !search.trim().isEmpty()) {
             jobs = jobRepository.searchActiveJobs(search.trim());
         } else {
-            jobs = jobRepository.findByStatus("ACTIVE");
+            jobs = jobRepository.findByStatusAndApprovalStatus("ACTIVE", "APPROVED");
         }
         return jobs.stream().map(this::mapToDto).collect(Collectors.toList());
     }
@@ -62,8 +62,8 @@ public class JobService {
         job.setMinSalary(request.getMinSalary());
         job.setMaxSalary(request.getMaxSalary());
         job.setCurrency(request.getCurrency());
-        job.setStatus("ACTIVE");
-        job.setApprovalStatus("APPROVED");
+        job.setStatus("PENDING");
+        job.setApprovalStatus("PENDING_APPROVAL");
         job.setVacanciesCount(request.getVacanciesCount() != null ? request.getVacanciesCount() : 1);
 
         try {

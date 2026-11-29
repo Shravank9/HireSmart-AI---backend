@@ -15,7 +15,7 @@ public interface JobRepository extends JpaRepository<Job, Long> {
     List<Job> findByCompanyId(Long companyId);
     List<Job> findByRecruiterId(Long recruiterId);
 
-    @Query("SELECT j FROM Job j WHERE j.status = 'ACTIVE' AND (" +
+    @Query("SELECT j FROM Job j WHERE j.status = 'ACTIVE' AND j.approvalStatus = 'APPROVED' AND (" +
            "LOWER(j.title) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
            "LOWER(j.description) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
            "LOWER(j.location) LIKE LOWER(CONCAT('%', :query, '%')) OR " +

@@ -59,8 +59,9 @@ public class AdminController {
         Job job = jobRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Job not found with id: " + id));
         job.setApprovalStatus("APPROVED");
+        job.setStatus("ACTIVE");
         jobRepository.save(job);
-        return ResponseEntity.ok(Map.of("message", "Job vacancy '" + job.getTitle() + "' has been approved and published."));
+        return ResponseEntity.ok(Map.of("message", "Job vacancy '" + job.getTitle() + "' has been approved and published to job seekers."));
     }
 
     @PutMapping("/jobs/{id}/reject")
