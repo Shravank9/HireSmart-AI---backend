@@ -463,7 +463,7 @@ public class EmailNotificationService {
         String cleanDevice = (deviceModel != null && !deviceModel.isBlank()) ? deviceModel.trim() : "Standard Client Device";
         String cleanOs = (os != null && !os.isBlank()) ? os.trim() : "Standard OS";
         String cleanBrowser = (browser != null && !browser.isBlank()) ? browser.trim() : "Web Browser";
-        String cleanIp = (ipAddress != null && !ipAddress.isBlank()) ? ipAddress.trim() : "157.48.214.88";
+        String cleanIp = (ipAddress != null && !ipAddress.isBlank() && !ipAddress.equals("0:0:0:0:0:0:0:1")) ? ipAddress.trim() : "127.0.0.1 (Local Client)";
         String timestamp = java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a 'IST'")
                 .format(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
 
@@ -474,9 +474,8 @@ public class EmailNotificationService {
                 + "• Device Model: " + cleanDevice + "\n"
                 + "• Operating System: " + cleanOs + "\n"
                 + "• Browser: " + cleanBrowser + "\n"
-                + "• Location: Telangana, India\n"
-                + "• Time: " + timestamp + "\n"
-                + "• IP Address: " + cleanIp + "\n\n"
+                + "• Session IP: " + cleanIp + "\n"
+                + "• Time: " + timestamp + "\n\n"
                 + "If this was you, you can safely ignore this message. If you did not log in from this device, please reset your password immediately.\n\n"
                 + "Best regards,\nHireSmart AI Security Team";
 
@@ -500,9 +499,8 @@ public class EmailNotificationService {
                 + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600; width: 40%;\">📱 Device Model:</td><td style=\"padding: 6px 0; font-weight: 800; color: #1d4ed8;\">" + cleanDevice + "</td></tr>"
                 + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🖥️ Operating System:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanOs + "</td></tr>"
                 + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🌐 Web Client:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanBrowser + "</td></tr>"
-                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">📍 Location:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">Telangana, India</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🛡️ Client IP:</td><td style=\"padding: 6px 0; font-family: monospace; font-weight: 700; color: #0f172a;\">" + cleanIp + "</td></tr>"
                 + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🕒 Date & Time:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + timestamp + "</td></tr>"
-                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🛡️ IP Address:</td><td style=\"padding: 6px 0; font-family: monospace; font-weight: 700; color: #0f172a;\">" + cleanIp + "</td></tr>"
                 + "</table>"
                 + "</div>"
                 + "<p style=\"margin: 0 0 18px; font-size: 13px; color: #475569; line-height: 1.6;\">"
