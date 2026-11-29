@@ -36,9 +36,6 @@ public class EmailNotificationService {
     @Value("${spring.mail.password:${SPRING_MAIL_PASSWORD:wjcifjmhaolxdkhs}}")
     private String mailPassword;
 
-    @Value("${resend.api-key:${RESEND_API_KEY:}}")
-    private String resendApiKey;
-
     @Value("${brevo.api-key:${BREVO_API_KEY:}}")
     private String brevoApiKey;
 
@@ -290,7 +287,12 @@ public class EmailNotificationService {
     }
 
     private void sendEmailDirect(String toEmail, String subject, String body, String htmlContent) {
-        // 1. Try Direct Gmail SMTP First (Sends from hiresmartai22@gmail.com to any recipient worldwide)
+        // 1. Try Brevo HTTPS API First (Sends from hiresmartai22@gmail.com without needing a domain, never blocked)
+        if (sendViaBrevo(toEmail, subject, htmlContent)) {
+            return;
+        }
+
+        // 2. Try Direct Gmail SMTP (Sends from hiresmartai22@gmail.com)
         try {
             if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
                 MimeMessage mimeMessage = mailSender.createMimeMessage();
@@ -306,20 +308,15 @@ public class EmailNotificationService {
                 helper.setSubject(subject);
                 helper.setText(body, htmlContent);
                 mailSender.send(mimeMessage);
-                System.out.println("🚀 [Email Sent] Successfully dispatched interview invitation from " + fromEmail + " to: " + toEmail);
+                System.out.println("🚀 [Email Sent] Successfully dispatched email from " + fromEmail + " to: " + toEmail);
                 return;
             }
         } catch (Exception e) {
             System.err.println("⚠️ [Gmail SMTP Error] " + e.getMessage());
         }
 
-        // 2. Fallback to Direct Port 465 SSL SMTP
+        // 3. Fallback to Direct Port 465 SSL SMTP
         if (sendViaDirectSmtpSsl(toEmail, subject, htmlContent)) {
-            return;
-        }
-
-        // 3. Fallback to Resend Transactional Email API
-        if (sendViaResend(toEmail, subject, htmlContent)) {
             return;
         }
 
@@ -392,11 +389,6 @@ public class EmailNotificationService {
             return;
         }
 
-        // 4. Fallback to Resend Transactional Email API
-        if (sendViaResend(toEmail, subject, htmlContent)) {
-            return;
-        }
-
         // 4. Fallback to Console
         System.out.println("--------------------------------------------------");
         System.out.println("TO: " + toEmail);
@@ -442,43 +434,6 @@ public class EmailNotificationService {
             System.err.println("⚠️ [Direct SSL SMTP Error] " + e.getMessage());
             return false;
         }
-    }
-
-    private boolean sendViaResend(String toEmail, String subject, String htmlContent) {
-        String key = (resendApiKey != null && !resendApiKey.isBlank()) ? resendApiKey.trim() : System.getenv("RESEND_API_KEY");
-        if (key == null || key.isBlank()) {
-            return false;
-        }
-
-        try {
-            HttpClient client = HttpClient.newHttpClient();
-            Map<String, Object> payload = Map.of(
-                    "from", "HireSmart AI <onboarding@resend.dev>",
-                    "to", List.of(toEmail),
-                    "subject", subject,
-                    "html", htmlContent
-            );
-
-            String jsonPayload = objectMapper.writeValueAsString(payload);
-
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://api.resend.com/emails"))
-                    .header("Authorization", "Bearer " + key)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, StandardCharsets.UTF_8))
-                    .build();
-
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                System.out.println("🚀 [Resend Email Sent] Delivered to " + toEmail + " via Resend API! Response: " + response.body());
-                return true;
-            } else {
-                System.err.println("⚠️ [Resend Error] Code " + response.statusCode() + ": " + response.body());
-            }
-        } catch (Exception e) {
-            System.err.println("⚠️ [Resend Dispatch Error] " + e.getMessage());
-        }
-        return false;
     }
 
     private boolean sendViaBrevo(String toEmail, String subject, String htmlContent) {
