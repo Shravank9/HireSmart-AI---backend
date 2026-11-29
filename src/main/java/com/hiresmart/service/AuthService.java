@@ -394,10 +394,14 @@ public class AuthService {
                 c.setTitle("Software Candidate");
                 return c;
             });
-            if (request.getDegree() != null) candidate.setEducation(request.getDegree());
-            if (request.getCollege() != null) candidate.setInstitution(request.getCollege());
-            if (request.getGraduationYear() != null) candidate.setGraduationYear(request.getGraduationYear());
-            if (request.getCgpa() != null) candidate.setCgpa(request.getCgpa());
+            if (request.getDegree() != null || request.getCollege() != null) {
+                String eduJson = String.format("[{\"degree\":\"%s\",\"institution\":\"%s\",\"graduationYear\":\"%s\",\"cgpa\":\"%s\"}]",
+                        request.getDegree() != null ? request.getDegree().replace("\"", "\\\"") : "",
+                        request.getCollege() != null ? request.getCollege().replace("\"", "\\\"") : "",
+                        request.getGraduationYear() != null ? request.getGraduationYear().toString() : "",
+                        request.getCgpa() != null ? request.getCgpa().replace("\"", "\\\"") : "");
+                candidate.setEducationJson(eduJson);
+            }
             candidate = candidateRepository.save(candidate);
             candidateId = candidate.getId();
         } else if ("RECRUITER".equals(newRole)) {
