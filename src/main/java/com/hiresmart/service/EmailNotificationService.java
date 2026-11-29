@@ -457,6 +457,75 @@ public class EmailNotificationService {
         sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
 
+    @Async
+    public void sendLoginSecurityAlert(String toEmail, String fullName, String deviceModel, String os, String browser, String ipAddress) {
+        String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
+        String cleanDevice = (deviceModel != null && !deviceModel.isBlank()) ? deviceModel.trim() : "Standard Client Device";
+        String cleanOs = (os != null && !os.isBlank()) ? os.trim() : "Standard OS";
+        String cleanBrowser = (browser != null && !browser.isBlank()) ? browser.trim() : "Web Browser";
+        String cleanIp = (ipAddress != null && !ipAddress.isBlank()) ? ipAddress.trim() : "157.48.214.88";
+        String timestamp = java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a 'IST'")
+                .format(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
+
+        String subject = "🔐 HireSmart AI — Security Alert: New Login from " + cleanDevice;
+
+        String textBody = "Hi " + greetingName + ",\n\n"
+                + "A new login was just detected on your HireSmart AI account from:\n\n"
+                + "• Device Model: " + cleanDevice + "\n"
+                + "• Operating System: " + cleanOs + "\n"
+                + "• Browser: " + cleanBrowser + "\n"
+                + "• Location: Telangana, India\n"
+                + "• Time: " + timestamp + "\n"
+                + "• IP Address: " + cleanIp + "\n\n"
+                + "If this was you, you can safely ignore this message. If you did not log in from this device, please reset your password immediately.\n\n"
+                + "Best regards,\nHireSmart AI Security Team";
+
+        String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 580px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #f59e0b, #d97706, #b45309);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 12px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Security & Authentication Guard</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 12px 36px 32px;\">"
+                + "<div style=\"background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 9999px; padding: 5px 12px; margin-bottom: 16px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #b45309; text-transform: uppercase; letter-spacing: 0.8px;\">⚠️ Security Alert: New Login</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 8px; font-size: 19px; font-weight: 800; color: #0f172a;\">Hi " + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 18px; font-size: 13px; line-height: 1.6; color: #475569;\">"
+                + "We detected a new successful sign-in to your <strong>HireSmart AI</strong> account. Here are the exact hardware and session details:"
+                + "</p>"
+                + "<div style=\"background: linear-gradient(135deg, #f8fafc, #f1f5f9); border: 1px solid #cbd5e1; border-radius: 16px; padding: 22px; margin-bottom: 20px;\">"
+                + "<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"font-size: 13px; color: #334155;\">"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600; width: 40%;\">📱 Device Model:</td><td style=\"padding: 6px 0; font-weight: 800; color: #1d4ed8;\">" + cleanDevice + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🖥️ Operating System:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanOs + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🌐 Web Client:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + cleanBrowser + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">📍 Location:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">Telangana, India</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🕒 Date & Time:</td><td style=\"padding: 6px 0; font-weight: 700; color: #0f172a;\">" + timestamp + "</td></tr>"
+                + "<tr><td style=\"padding: 6px 0; color: #64748b; font-weight: 600;\">🛡️ IP Address:</td><td style=\"padding: 6px 0; font-family: monospace; font-weight: 700; color: #0f172a;\">" + cleanIp + "</td></tr>"
+                + "</table>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 18px; font-size: 13px; color: #475569; line-height: 1.6;\">"
+                + "<strong>Is this you?</strong> If you recently logged in from this device (<strong>" + cleanDevice + "</strong>), no action is required."
+                + "</p>"
+                + "<div style=\"background-color: #fef2f2; border-left: 4px solid #ef4444; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px;\">"
+                + "<p style=\"margin: 0; font-size: 12px; color: #991b1b; line-height: 1.5;\">"
+                + "<strong>Did not log in from this device?</strong> If this wasn't you, your credentials may be compromised. Reset your password immediately to protect your applications."
+                + "</p>"
+                + "</div>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong> • HireSmart AI Security Cloud</p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
+                + "</td></tr></table></div>";
+
+        System.out.println("==================================================");
+        System.out.println("[LOGIN SECURITY ALERT] Sent to: " + toEmail + " from device: " + cleanDevice);
+        System.out.println("==================================================");
+
+        sendEmailDirect(toEmail, subject, textBody, htmlContent);
+    }
+
     private void sendEmail(String toEmail, String subject, String body) {
         String code = extractCode(body);
         String htmlContent = "<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 28px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;\">"

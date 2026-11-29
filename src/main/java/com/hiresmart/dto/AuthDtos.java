@@ -69,11 +69,14 @@ public class AuthDtos {
         private String email;
         @NotBlank
         private String password;
+        private String deviceModel;
 
         public String getEmail() { return email; }
         public void setEmail(String email) { this.email = email; }
         public String getPassword() { return password; }
         public void setPassword(String password) { this.password = password; }
+        public String getDeviceModel() { return deviceModel; }
+        public void setDeviceModel(String deviceModel) { this.deviceModel = deviceModel; }
     }
 
     public static class OtpVerifyRequest {
@@ -140,20 +143,28 @@ public class AuthDtos {
         private String email;
         @NotBlank
         private String otpCode;
+        private String deviceModel;
+
         public String getEmail() { return email; }
         public void setEmail(String email) { this.email = email; }
         public String getOtpCode() { return otpCode; }
         public void setOtpCode(String otpCode) { this.otpCode = otpCode; }
+        public String getDeviceModel() { return deviceModel; }
+        public void setDeviceModel(String deviceModel) { this.deviceModel = deviceModel; }
     }
 
     public static class GoogleAuthRequest {
         @NotBlank
         private String credential;
         private String role;
+        private String deviceModel;
+
         public String getCredential() { return credential; }
         public void setCredential(String credential) { this.credential = credential; }
         public String getRole() { return role; }
         public void setRole(String role) { this.role = role; }
+        public String getDeviceModel() { return deviceModel; }
+        public void setDeviceModel(String deviceModel) { this.deviceModel = deviceModel; }
     }
 
     public static class AuthResponse {
