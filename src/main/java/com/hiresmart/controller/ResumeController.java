@@ -133,15 +133,35 @@ public class ResumeController {
     @GetMapping("/download/{filename:.+}")
     public ResponseEntity<?> downloadResume(@PathVariable String filename) {
         try {
-            java.nio.file.Path filePath = java.nio.file.Paths.get("uploads", "resumes").resolve(filename).normalize();
-            if (!java.nio.file.Files.exists(filePath)) {
-                return ResponseEntity.notFound().build();
+            // Check TiDB Cloud database first
+            List<Resume> matches = resumeRepository.findAll().stream()
+                    .filter(r -> r.getOriginalFilename() != null && r.getOriginalFilename().equalsIgnoreCase(filename))
+                    .toList();
+            if (!matches.isEmpty()) {
+                String url = matches.get(0).getStorageUrl();
+                if (url != null && url.startsWith("data:")) {
+                    int commaIdx = url.indexOf(",");
+                    byte[] bytes = java.util.Base64.getDecoder().decode(url.substring(commaIdx + 1));
+                    return ResponseEntity.ok()
+                            .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
+                            .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                            .body(bytes);
+                } else if (url != null && url.startsWith("http")) {
+                    return ResponseEntity.status(org.springframework.http.HttpStatus.FOUND)
+                            .header(org.springframework.http.HttpHeaders.LOCATION, url)
+                            .build();
+                }
             }
-            org.springframework.core.io.Resource resource = new org.springframework.core.io.UrlResource(filePath.toUri());
-            return ResponseEntity.ok()
-                    .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
-                    .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
-                    .body(resource);
+
+            java.nio.file.Path filePath = java.nio.file.Paths.get("uploads", "resumes").resolve(filename).normalize();
+            if (java.nio.file.Files.exists(filePath)) {
+                org.springframework.core.io.Resource resource = new org.springframework.core.io.UrlResource(filePath.toUri());
+                return ResponseEntity.ok()
+                        .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                        .body(resource);
+            }
+            return ResponseEntity.notFound().build();
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

@@ -10,9 +10,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.util.Base64;
 import java.util.UUID;
 
 @Service
@@ -44,14 +42,17 @@ public class ResumeStorageService {
     }
 
     /**
-     * Uploads the resume PDF to Cloudflare R2 object storage (or local fallback).
+     * Uploads the resume PDF:
+     * 1. If Cloudflare R2 is configured, streams directly to Cloudflare R2 Cloud Object Storage.
+     * 2. If R2 is not configured, encodes directly to a Cloud Base64 Data URI for storage in TiDB Cloud MySQL.
+     * 3. NEVER writes or stores files to the local PC disk.
      */
     public UploadResult uploadResume(MultipartFile file, Long candidateId) throws IOException {
         String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "resume.pdf";
         String cleanFilename = originalFilename.replaceAll("[^a-zA-Z0-9.-]", "_");
         String storageKey = "resumes/cand_" + candidateId + "_" + UUID.randomUUID().toString().substring(0, 8) + "_" + cleanFilename;
 
-        // If Cloudflare R2 S3Client is configured, upload directly to Cloudflare R2
+        // 1. If Cloudflare R2 S3Client is configured, upload directly to Cloudflare R2 in cloud
         if (s3Client != null) {
             try {
                 PutObjectRequest putRequest = PutObjectRequest.builder()
@@ -64,23 +65,21 @@ public class ResumeStorageService {
                 s3Client.putObject(putRequest, RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
                 
                 String storageUrl = publicUrl.endsWith("/") ? publicUrl + storageKey : publicUrl + "/" + storageKey;
-                System.out.println("☁️ [Cloudflare R2] Successfully uploaded to: " + storageUrl);
+                System.out.println("☁️ [Cloudflare R2 Cloud Storage] Uploaded to: " + storageUrl);
                 return new UploadResult(storageKey, storageUrl);
             } catch (Exception e) {
-                System.err.println("⚠️ Cloudflare R2 upload error, falling back to local file storage: " + e.getMessage());
+                System.err.println("⚠️ Cloudflare R2 upload notice, falling back to TiDB Cloud Database Base64: " + e.getMessage());
             }
         }
 
-        // Local Storage Fallback (for hackathon demo if R2 keys are not configured)
-        Path uploadDir = Paths.get("uploads", "resumes");
-        if (!Files.exists(uploadDir)) {
-            Files.createDirectories(uploadDir);
-        }
-        Path targetPath = uploadDir.resolve(cleanFilename);
-        Files.copy(file.getInputStream(), targetPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        // 2. Cloud Fallback: Convert to Base64 Data URI to store in TiDB Cloud MySQL (Zero local disk storage)
+        String mimeType = file.getContentType() != null && !file.getContentType().isBlank() 
+                ? file.getContentType() 
+                : "application/pdf";
+        String base64Data = Base64.getEncoder().encodeToString(file.getBytes());
+        String cloudDataUrl = "data:" + mimeType + ";base64," + base64Data;
 
-        String localUrl = "http://localhost:8080/api/resumes/download/" + cleanFilename;
-        System.out.println("💾 [Local Storage Fallback] Saved resume to: " + targetPath.toAbsolutePath());
-        return new UploadResult(storageKey, localUrl);
+        System.out.println("☁️ [Cloud Database Storage] Saved to TiDB Cloud (0 bytes stored on local PC disk).");
+        return new UploadResult(storageKey, cloudDataUrl);
     }
 }
