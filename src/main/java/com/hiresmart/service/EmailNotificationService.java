@@ -39,6 +39,9 @@ public class EmailNotificationService {
     @Value("${resend.api-key:${RESEND_API_KEY:}}")
     private String resendApiKey;
 
+    @Value("${brevo.api-key:${BREVO_API_KEY:}}")
+    private String brevoApiKey;
+
     public EmailNotificationService(@Autowired(required = false) @Nullable JavaMailSender mailSender,
                                     @Autowired(required = false) @Nullable ObjectMapper objectMapper) {
         this.mailSender = mailSender;
@@ -356,7 +359,12 @@ public class EmailNotificationService {
             + "<p style=\"color: #94a3b8; font-size: 11px; text-align: center; margin: 0;\">© 2026 HireSmart AI. All rights reserved.</p>"
             + "</div>";
 
-        // 1. Try Direct Gmail SMTP First (Sends from hiresmartai22@gmail.com to any recipient worldwide)
+        // 1. Try Brevo HTTPS API First (Sends from hiresmartai22@gmail.com without needing a domain, never blocked)
+        if (sendViaBrevo(toEmail, subject, htmlContent)) {
+            return;
+        }
+
+        // 2. Try Direct Gmail SMTP First (Sends from hiresmartai22@gmail.com to any recipient worldwide)
         try {
             if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
                 MimeMessage mimeMessage = mailSender.createMimeMessage();
@@ -379,12 +387,12 @@ public class EmailNotificationService {
             System.err.println("⚠️ [Gmail SMTP Error] " + e.getMessage());
         }
 
-        // 2. Fallback to Direct Port 465 SSL SMTP
+        // 3. Fallback to Direct Port 465 SSL SMTP
         if (sendViaDirectSmtpSsl(toEmail, subject, htmlContent)) {
             return;
         }
 
-        // 3. Fallback to Resend Transactional Email API
+        // 4. Fallback to Resend Transactional Email API
         if (sendViaResend(toEmail, subject, htmlContent)) {
             return;
         }
@@ -469,6 +477,47 @@ public class EmailNotificationService {
             }
         } catch (Exception e) {
             System.err.println("⚠️ [Resend Dispatch Error] " + e.getMessage());
+        }
+        return false;
+    }
+
+    private boolean sendViaBrevo(String toEmail, String subject, String htmlContent) {
+        String key = (brevoApiKey != null && !brevoApiKey.isBlank()) ? brevoApiKey.trim() : System.getenv("BREVO_API_KEY");
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            String senderEmail = (fromEmail != null && !fromEmail.isBlank()) ? fromEmail.trim() : "hiresmartai22@gmail.com";
+            String senderName = (fromName != null && !fromName.isBlank()) ? fromName.trim() : "HireSmart AI";
+
+            Map<String, Object> payload = Map.of(
+                    "sender", Map.of("name", senderName, "email", senderEmail),
+                    "to", List.of(Map.of("email", toEmail)),
+                    "subject", subject,
+                    "htmlContent", htmlContent
+            );
+
+            String jsonPayload = objectMapper.writeValueAsString(payload);
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.brevo.com/v3/smtp/email"))
+                    .header("api-key", key)
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                System.out.println("🚀 [Brevo Email Sent] Dispatched to " + toEmail + " from " + senderEmail + " via Brevo API! Response: " + response.body());
+                return true;
+            } else {
+                System.err.println("⚠️ [Brevo Error] Code " + response.statusCode() + ": " + response.body());
+            }
+        } catch (Exception e) {
+            System.err.println("⚠️ [Brevo Dispatch Error] " + e.getMessage());
         }
         return false;
     }
