@@ -21,7 +21,7 @@ public class ResumeStorageService {
     @Nullable
     private final S3Client s3Client;
 
-    @Value("${cloudflare.r2.bucket-name:hiresmart-resumes}")
+    @Value("${cloudflare.r2.bucket-name:${app.r2.bucket:smart-recruitment-files}}")
     private String bucketName;
 
     @Value("${cloudflare.r2.public-url:https://pub-hiresmart.r2.dev}")

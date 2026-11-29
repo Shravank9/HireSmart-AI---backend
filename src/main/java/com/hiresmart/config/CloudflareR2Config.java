@@ -15,13 +15,13 @@ import java.net.URI;
 @Configuration
 public class CloudflareR2Config {
 
-    @Value("${cloudflare.r2.endpoint:}")
+    @Value("${cloudflare.r2.endpoint:${app.r2.endpoint:https://95bcc8edfbed54ba3ad8e223b3ca67ac.r2.cloudflarestorage.com}}")
     private String endpoint;
 
-    @Value("${cloudflare.r2.access-key:}")
+    @Value("${cloudflare.r2.access-key:${app.r2.access-key:${R2_ACCESS_KEY:}}}")
     private String accessKey;
 
-    @Value("${cloudflare.r2.secret-key:}")
+    @Value("${cloudflare.r2.secret-key:${app.r2.secret-key:${R2_SECRET_KEY:}}}")
     private String secretKey;
 
     @Bean
