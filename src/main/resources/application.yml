@@ -20,18 +20,19 @@ spring:
       max-file-size: 15MB
       max-request-size: 20MB
 
-  # Email Configuration (Brevo SMTP)
+  # Email Configuration (Direct Gmail SMTP)
   mail:
-    host: ${SPRING_MAIL_HOST:smtp-relay.brevo.com}
+    host: ${SPRING_MAIL_HOST:smtp.gmail.com}
     port: ${SPRING_MAIL_PORT:587}
-    username: ${SPRING_MAIL_USERNAME:a710f3001@smtp-brevo.com}
-    password: ${SPRING_MAIL_PASSWORD:your-brevo-smtp-key}
+    username: ${SPRING_MAIL_USERNAME:hiresmartai22@gmail.com}
+    password: ${SPRING_MAIL_PASSWORD:}
     properties:
       mail:
         smtp:
           auth: true
           starttls:
             enable: true
+            required: true
 
 # Security & JWT Configuration
 jwt:
