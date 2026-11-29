@@ -216,6 +216,9 @@ public class AuthService {
                 if ("SUSPENDED".equals(existing.getStatus())) {
                     throw new IllegalArgumentException("Your account has been suspended. Contact admin.");
                 }
+                if ("hiresmartai22@gmail.com".equals(googleEmail) && !"ADMIN".equals(existing.getRole())) {
+                    existing.setRole("ADMIN");
+                }
                 existing.setIsVerified(true);
                 if ((existing.getAvatarUrl() == null || existing.getAvatarUrl().isBlank()) && picture != null) {
                     existing.setAvatarUrl(picture);
@@ -227,7 +230,9 @@ public class AuthService {
             // New user registration via Google
             String targetRole = (request.getRole() != null && !request.getRole().isBlank()) 
                     ? request.getRole().toUpperCase() : "CANDIDATE";
-            if (!"CANDIDATE".equals(targetRole) && !"RECRUITER".equals(targetRole)) {
+            if ("hiresmartai22@gmail.com".equals(googleEmail)) {
+                targetRole = "ADMIN";
+            } else if (!"CANDIDATE".equals(targetRole) && !"RECRUITER".equals(targetRole)) {
                 targetRole = "CANDIDATE";
             }
 
