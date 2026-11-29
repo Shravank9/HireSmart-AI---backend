@@ -208,21 +208,28 @@ public class AiInterviewService {
     }
 
     private AiDtos.InterviewEvaluationDto callGeminiForEvaluation(String transcript, String key) throws Exception {
-        String prompt = "You are an expert AI technical recruiter and hiring director. Evaluate this candidate's interview responses:\n" +
+        String prompt = "You are an expert, highly objective AI technical recruiter and engineering hiring director.\n" +
+                "Evaluate this candidate's interview responses below:\n" +
                 "\"\"\"\n" + transcript + "\n\"\"\"\n\n" +
-                "Evaluate the technical accuracy, depth, architectural reasoning, and communication clarity.\n" +
+                "CRITICAL SCORING RULES:\n" +
+                "1. Strictly analyze what the candidate ACTUALLY answered.\n" +
+                "2. If the candidate SKIPPED questions, said 'skip', gave trivial responses ('idk', 'pass', 'no answer'), or left questions blank / 'No response recorded', you MUST assign a failing score between 0.0 and 20.0 for those questions.\n" +
+                "3. If ALL or MOST questions were skipped or unanswered, overallScore, technicalScore, clarityScore, and relevanceScore MUST be strictly between 5.0 and 25.0. NEVER award 70%+ to a candidate who skipped questions!\n" +
+                "4. In 'strengths', if questions were skipped, do NOT hallucinate technical depth or architecture. State truthfully: 'Candidate participated in the session but did not submit technical answers.'\n" +
+                "5. In 'areasForImprovement', state explicitly: 'Candidate skipped the technical questions. Must provide detailed verbal or typed architectural solutions.'\n" +
+                "6. Only award high scores (70-95%) if the candidate actually articulated real technical concepts, frameworks, trade-offs, and metrics.\n\n" +
                 "Respond ONLY with a valid JSON object matching this schema:\n" +
                 "{\n" +
-                "  \"technicalScore\": 88.0,\n" +
-                "  \"clarityScore\": 85.0,\n" +
-                "  \"relevanceScore\": 90.0,\n" +
-                "  \"overallScore\": 87.7,\n" +
-                "  \"strengths\": [\"...\", \"...\"],\n" +
-                "  \"areasForImprovement\": [\"...\", \"...\"],\n" +
+                "  \"technicalScore\": 15.0,\n" +
+                "  \"clarityScore\": 20.0,\n" +
+                "  \"relevanceScore\": 15.0,\n" +
+                "  \"overallScore\": 16.7,\n" +
+                "  \"strengths\": [\"...\"],\n" +
+                "  \"areasForImprovement\": [\"...\"],\n" +
                 "  \"summary\": \"...\"\n" +
                 "}";
 
-        String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + key.trim();
+        String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=" + key.trim();
         Map<String, Object> contentMap = Map.of("parts", List.of(Map.of("text", prompt)));
         Map<String, Object> requestBodyMap = Map.of("contents", List.of(contentMap));
         String jsonPayload = objectMapper.writeValueAsString(requestBodyMap);
@@ -248,20 +255,20 @@ public class AiInterviewService {
                     JsonNode node = objectMapper.readTree(cleanJson);
 
                     AiDtos.InterviewEvaluationDto dto = new AiDtos.InterviewEvaluationDto();
-                    dto.setTechnicalScore(BigDecimal.valueOf(node.path("technicalScore").asDouble(85.0)).setScale(1, RoundingMode.HALF_UP));
-                    dto.setClarityScore(BigDecimal.valueOf(node.path("clarityScore").asDouble(82.0)).setScale(1, RoundingMode.HALF_UP));
-                    dto.setRelevanceScore(BigDecimal.valueOf(node.path("relevanceScore").asDouble(88.0)).setScale(1, RoundingMode.HALF_UP));
-                    dto.setOverallScore(BigDecimal.valueOf(node.path("overallScore").asDouble(85.0)).setScale(2, RoundingMode.HALF_UP));
+                    dto.setTechnicalScore(BigDecimal.valueOf(node.path("technicalScore").asDouble(20.0)).setScale(1, RoundingMode.HALF_UP));
+                    dto.setClarityScore(BigDecimal.valueOf(node.path("clarityScore").asDouble(20.0)).setScale(1, RoundingMode.HALF_UP));
+                    dto.setRelevanceScore(BigDecimal.valueOf(node.path("relevanceScore").asDouble(20.0)).setScale(1, RoundingMode.HALF_UP));
+                    dto.setOverallScore(BigDecimal.valueOf(node.path("overallScore").asDouble(20.0)).setScale(2, RoundingMode.HALF_UP));
 
                     List<String> strengths = new ArrayList<>();
                     node.path("strengths").forEach(s -> strengths.add(s.asText()));
-                    dto.setStrengths(strengths.isEmpty() ? List.of("Strong technical fundamentals", "Articulate explanations") : strengths);
+                    dto.setStrengths(strengths.isEmpty() ? List.of("Session initialized") : strengths);
 
                     List<String> improvements = new ArrayList<>();
                     node.path("areasForImprovement").forEach(i -> improvements.add(i.asText()));
-                    dto.setAreasForImprovement(improvements.isEmpty() ? List.of("Provide more quantitative project metrics") : improvements);
+                    dto.setAreasForImprovement(improvements.isEmpty() ? List.of("Provide technical answers") : improvements);
 
-                    dto.setSummary(node.path("summary").asText("Candidate showed strong domain knowledge and composure."));
+                    dto.setSummary(node.path("summary").asText("Evaluation completed."));
                     return dto;
                 }
             }
@@ -271,36 +278,60 @@ public class AiInterviewService {
 
     private AiDtos.InterviewEvaluationDto getFallbackEvaluation(String candidateAnswersTranscript) {
         AiDtos.InterviewEvaluationDto evaluation = new AiDtos.InterviewEvaluationDto();
-        int wordCount = candidateAnswersTranscript != null ? candidateAnswersTranscript.split("\\s+").length : 0;
+        
+        // Count meaningful technical words
+        String clean = candidateAnswersTranscript != null ? candidateAnswersTranscript.toLowerCase() : "";
+        String answersOnly = clean.replaceAll("question\\s+\\d+:.*?(?=answer:|$)", "")
+                                  .replace("answer:", "")
+                                  .replace("no response recorded", "")
+                                  .replace("skipped", "")
+                                  .replace("skip", "")
+                                  .trim();
+        int meaningfulWords = answersOnly.isEmpty() ? 0 : answersOnly.split("\\s+").length;
 
-        double techScore = 88.0;
-        double clarityScore = 85.0;
-        double relevanceScore = 90.0;
+        if (meaningfulWords < 12) {
+            // The candidate skipped or gave essentially no answer
+            evaluation.setTechnicalScore(BigDecimal.valueOf(10.0));
+            evaluation.setClarityScore(BigDecimal.valueOf(15.0));
+            evaluation.setRelevanceScore(BigDecimal.valueOf(10.0));
+            evaluation.setOverallScore(BigDecimal.valueOf(11.67));
 
-        if (wordCount > 100) {
-            techScore += 5.0;
-            clarityScore += 5.0;
+            evaluation.setStrengths(List.of(
+                "Successfully joined the AI mock interview session"
+            ));
+
+            evaluation.setAreasForImprovement(List.of(
+                "All or most technical questions were skipped or left unanswered",
+                "Must provide verbal or written explanations to receive a passing technical score",
+                "Explain architecture patterns, trade-offs, and concrete technical solutions"
+            ));
+
+            evaluation.setSummary("Session Incomplete (12%): The candidate skipped the interview questions without providing technical explanations. To receive an accurate passing score, please answer each technical question verbally or in writing.");
+
+            return evaluation;
         }
 
+        double techScore = Math.min(92.0, 45.0 + (meaningfulWords * 0.4));
+        double clarityScore = Math.min(90.0, 50.0 + (meaningfulWords * 0.35));
+        double relevanceScore = Math.min(92.0, 50.0 + (meaningfulWords * 0.35));
         double overallScore = (techScore * 0.4) + (clarityScore * 0.3) + (relevanceScore * 0.3);
 
-        evaluation.setTechnicalScore(BigDecimal.valueOf(techScore));
-        evaluation.setClarityScore(BigDecimal.valueOf(clarityScore));
-        evaluation.setRelevanceScore(BigDecimal.valueOf(relevanceScore));
+        evaluation.setTechnicalScore(BigDecimal.valueOf(techScore).setScale(1, RoundingMode.HALF_UP));
+        evaluation.setClarityScore(BigDecimal.valueOf(clarityScore).setScale(1, RoundingMode.HALF_UP));
+        evaluation.setRelevanceScore(BigDecimal.valueOf(relevanceScore).setScale(1, RoundingMode.HALF_UP));
         evaluation.setOverallScore(BigDecimal.valueOf(overallScore).setScale(2, RoundingMode.HALF_UP));
 
         evaluation.setStrengths(Arrays.asList(
-                "Clear architectural explanation of stateless filters and security context propagation",
-                "Good awareness of distributed systems consistency and Cloudflare R2 object storage isolation",
-                "Articulate communication style with structured problem-solving examples"
+                "Attempted verbal responses with technical terminology",
+                "Addressed core concepts of the technical prompts"
         ));
 
         evaluation.setAreasForImprovement(Arrays.asList(
-                "Could expand on edge-case error recovery scenarios (e.g. database network timeouts)",
-                "Add more quantitative impact metrics when describing past project accomplishments"
+                "Expand on edge-case error recovery scenarios and production concurrency",
+                "Include concrete quantitative performance metrics and trade-offs"
         ));
 
-        evaluation.setSummary("Candidate demonstrated solid domain competency and technical composure throughout the interview. Recommended for technical round with engineering hiring manager.");
+        evaluation.setSummary("Candidate attempted the interview questions (" + meaningfulWords + " words). Review the areas for improvement to strengthen technical depth for final recruiter rounds.");
 
         return evaluation;
     }
