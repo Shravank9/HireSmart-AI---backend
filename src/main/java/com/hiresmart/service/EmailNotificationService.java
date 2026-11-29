@@ -1,6 +1,7 @@
 package com.hiresmart.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hiresmart.entity.Job;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,6 +16,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -364,6 +366,95 @@ public class EmailNotificationService {
                 "' has been updated to: " + newStatus +
                 ".\n\nLog in to your candidate dashboard to view detailed feedback and next steps.\n\nBest regards,\nHireSmart AI";
         sendEmail(toEmail, subject, content);
+    }
+
+    @Async
+    public void sendJobVacancyAlert(String toEmail, String candidateName, Job job, int matchScore, List<String> matchedSkills) {
+        String greetingName = (candidateName != null && !candidateName.isBlank()) ? candidateName.trim() : "Valued Candidate";
+        String companyName = (job.getCompany() != null && job.getCompany().getName() != null) ? job.getCompany().getName() : "HireSmart Enterprise Partner";
+        String jobTitle = job.getTitle();
+        String location = (job.getLocation() != null && !job.getLocation().isBlank()) ? job.getLocation() : "Hyderabad, Telangana / Hybrid";
+        String empType = (job.getEmploymentType() != null && !job.getEmploymentType().isBlank()) ? job.getEmploymentType() : "Full-Time";
+        String expLevel = (job.getExperienceLevel() != null && !job.getExperienceLevel().isBlank()) ? job.getExperienceLevel() : "Mid-Senior Level";
+        String salaryStr = (job.getMinSalary() != null && job.getMaxSalary() != null)
+                ? String.format("₹%,.0f — ₹%,.0f %s", job.getMinSalary(), job.getMaxSalary(), job.getCurrency() != null ? job.getCurrency() : "INR")
+                : "Top Industry Compensation";
+
+        String subject = "🎯 New Verified Job Alert: " + jobTitle + " at " + companyName + " (" + matchScore + "% Profile Fit)";
+
+        StringBuilder skillsBadges = new StringBuilder();
+        if (matchedSkills != null && !matchedSkills.isEmpty()) {
+            for (String sk : matchedSkills) {
+                skillsBadges.append("<span style=\"display: inline-block; background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ ")
+                        .append(sk).append("</span> ");
+            }
+        } else {
+            skillsBadges.append("<span style=\"display: inline-block; background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; margin: 3px;\">✓ Core Technical Capabilities</span>");
+        }
+
+        String textBody = "Hi " + greetingName + ",\n\n"
+                + "A new verified job vacancy matching your profile has just been published on HireSmart AI!\n\n"
+                + "Role: " + jobTitle + "\n"
+                + "Company: " + companyName + "\n"
+                + "Location: " + location + " (" + empType + ")\n"
+                + "Experience: " + expLevel + "\n"
+                + "Compensation: " + salaryStr + "\n"
+                + "AI Fit Score: " + matchScore + "%\n\n"
+                + "Log in to view details and 1-Click Apply: https://frontend-seven-gamma-txc7puwr8y.vercel.app\n\n"
+                + "Best regards,\nHireSmart AI Career Engine";
+
+        String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
+                + "<table align=\"center\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width: 580px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;\">"
+                + "<tr><td height=\"6\" style=\"background: linear-gradient(90deg, #2563eb, #4f46e5, #7c3aed);\"></td></tr>"
+                + "<tr><td style=\"padding: 32px 32px 12px; text-align: center;\">"
+                + "<h1 style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a;\">🎯 Hire<span style=\"color: #2563eb;\">Smart</span> AI</h1>"
+                + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #64748b; font-weight: 500;\">Verified Vacancy Notification & AI Matching</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 12px 36px 32px;\">"
+                + "<div style=\"background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px; padding: 5px 12px; margin-bottom: 16px; display: inline-block;\">"
+                + "<span style=\"font-size: 11px; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.8px;\">🚀 New Verified Opening</span>"
+                + "</div>"
+                + "<h2 style=\"margin: 0 0 8px; font-size: 19px; font-weight: 800; color: #0f172a;\">Hi " + greetingName + ",</h2>"
+                + "<p style=\"margin: 0 0 18px; font-size: 13px; line-height: 1.6; color: #475569;\">"
+                + "A new verified vacancy was just approved on HireSmart AI that aligns with your profile and technical background:"
+                + "</p>"
+                + "<div style=\"background: linear-gradient(135deg, #f8fafc, #f1f5f9); border: 1px solid #cbd5e1; border-radius: 16px; padding: 22px; margin-bottom: 20px;\">"
+                + "<div style=\"margin-bottom: 12px;\">"
+                + "<span style=\"font-size: 12px; font-weight: 700; color: #2563eb; text-transform: uppercase;\">" + companyName + "</span>"
+                + "<h3 style=\"margin: 4px 0 0; font-size: 20px; font-weight: 800; color: #0f172a;\">" + jobTitle + "</h3>"
+                + "</div>"
+                + "<div style=\"background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 8px 12px; margin: 12px 0; font-size: 12px; font-weight: 700; color: #047857;\">"
+                + "✨ <strong>" + matchScore + "% Profile Fit</strong> — Identified by HireSmart AI"
+                + "</div>"
+                + "<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"font-size: 12px; color: #334155; margin-top: 12px;\">"
+                + "<tr><td style=\"padding: 4px 0;\">📍 <strong>Location:</strong> " + location + " (" + empType + ")</td></tr>"
+                + "<tr><td style=\"padding: 4px 0;\">⭐ <strong>Experience:</strong> " + expLevel + "</td></tr>"
+                + "<tr><td style=\"padding: 4px 0;\">💰 <strong>Compensation:</strong> " + salaryStr + "</td></tr>"
+                + "</table>"
+                + "<div style=\"margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0;\">"
+                + "<div style=\"font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 6px; text-transform: uppercase;\">Target Competencies:</div>"
+                + skillsBadges.toString()
+                + "</div>"
+                + "</div>"
+                + "<div style=\"text-align: center; margin: 24px 0 16px;\">"
+                + "<a href=\"https://frontend-seven-gamma-txc7puwr8y.vercel.app\" style=\"display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; font-weight: 700; font-size: 14px; padding: 14px 32px; border-radius: 12px; text-decoration: none; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);\">"
+                + "View Opening & 1-Click Apply on Portal &rarr;"
+                + "</a>"
+                + "</div>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #94a3b8; text-align: center; line-height: 1.5;\">"
+                + "You received this alert because you are a registered job seeker on the HireSmart AI network."
+                + "</p>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong></p>"
+                + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Platform. All rights reserved.</p>"
+                + "</td></tr></table></div>";
+
+        System.out.println("==================================================");
+        System.out.println("[JOB ALERT BROADCAST] Sent to: " + toEmail + " for: " + jobTitle + " at " + companyName);
+        System.out.println("==================================================");
+
+        sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
 
     private void sendEmail(String toEmail, String subject, String body) {

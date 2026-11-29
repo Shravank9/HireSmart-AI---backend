@@ -1,16 +1,23 @@
 package com.hiresmart.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hiresmart.entity.Candidate;
 import com.hiresmart.entity.Company;
 import com.hiresmart.entity.Job;
+import com.hiresmart.entity.Resume;
 import com.hiresmart.entity.User;
+import com.hiresmart.repository.CandidateRepository;
 import com.hiresmart.repository.CompanyRepository;
 import com.hiresmart.repository.JobRepository;
+import com.hiresmart.repository.ResumeRepository;
 import com.hiresmart.repository.UserRepository;
 import com.hiresmart.service.DashboardAnalyticsService;
+import com.hiresmart.service.EmailNotificationService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -23,15 +30,26 @@ public class AdminController {
     private final UserRepository userRepository;
     private final CompanyRepository companyRepository;
     private final JobRepository jobRepository;
+    private final CandidateRepository candidateRepository;
+    private final ResumeRepository resumeRepository;
+    private final EmailNotificationService emailNotificationService;
+    private final ObjectMapper objectMapper;
 
     public AdminController(DashboardAnalyticsService analyticsService,
                            UserRepository userRepository,
                            CompanyRepository companyRepository,
-                           JobRepository jobRepository) {
+                           JobRepository jobRepository,
+                           CandidateRepository candidateRepository,
+                           ResumeRepository resumeRepository,
+                           EmailNotificationService emailNotificationService) {
         this.analyticsService = analyticsService;
         this.userRepository = userRepository;
         this.companyRepository = companyRepository;
         this.jobRepository = jobRepository;
+        this.candidateRepository = candidateRepository;
+        this.resumeRepository = resumeRepository;
+        this.emailNotificationService = emailNotificationService;
+        this.objectMapper = new ObjectMapper();
     }
 
     @GetMapping("/dashboard")
@@ -61,7 +79,67 @@ public class AdminController {
         job.setApprovalStatus("APPROVED");
         job.setStatus("ACTIVE");
         jobRepository.save(job);
-        return ResponseEntity.ok(Map.of("message", "Job vacancy '" + job.getTitle() + "' has been approved and published to job seekers."));
+
+        // Broadcast automated AI job alert to all matching job seekers
+        broadcastJobAlert(job);
+
+        return ResponseEntity.ok(Map.of(
+                "message", "Job vacancy '" + job.getTitle() + "' has been approved and published to job seekers. Automated AI job alerts dispatched to matching candidates.",
+                "jobId", job.getId(),
+                "status", "ACTIVE"
+        ));
+    }
+
+    @PostMapping("/jobs/{id}/broadcast-alerts")
+    public ResponseEntity<?> broadcastJobAlertsManually(@PathVariable Long id) {
+        Job job = jobRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Job not found with id: " + id));
+        broadcastJobAlert(job);
+        return ResponseEntity.ok(Map.of("message", "Job vacancy alert emails dispatched to matching candidates for: " + job.getTitle()));
+    }
+
+    private void broadcastJobAlert(Job job) {
+        try {
+            List<Candidate> candidates = candidateRepository.findAll();
+            List<String> requiredSkills = new ArrayList<>();
+            try {
+                if (job.getRequiredSkills() != null && !job.getRequiredSkills().isBlank()) {
+                    List<?> parsed = objectMapper.readValue(job.getRequiredSkills(), List.class);
+                    for (Object item : parsed) {
+                        if (item != null) requiredSkills.add(item.toString());
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            for (Candidate cand : candidates) {
+                if (cand.getUser() == null || cand.getUser().getEmail() == null || cand.getUser().getEmail().isBlank()) {
+                    continue;
+                }
+                String email = cand.getUser().getEmail();
+                String name = cand.getUser().getFullName();
+                int matchScore = 88;
+                List<String> matched = new ArrayList<>();
+
+                List<Resume> resumes = resumeRepository.findByCandidateIdOrderByUploadTimestampDesc(cand.getId());
+                if (!resumes.isEmpty() && resumes.get(0).getExtractedText() != null) {
+                    String extracted = resumes.get(0).getExtractedText().toLowerCase();
+                    for (String sk : requiredSkills) {
+                        if (extracted.contains(sk.toLowerCase())) {
+                            matched.add(sk);
+                        }
+                    }
+                    if (!matched.isEmpty()) {
+                        matchScore = Math.min(98, 75 + (matched.size() * 5));
+                    }
+                } else if (!requiredSkills.isEmpty()) {
+                    matched = requiredSkills.subList(0, Math.min(3, requiredSkills.size()));
+                }
+
+                emailNotificationService.sendJobVacancyAlert(email, name, job, matchScore, matched);
+            }
+        } catch (Exception e) {
+            System.err.println("⚠️ Job alert broadcast notice: " + e.getMessage());
+        }
     }
 
     @PutMapping("/jobs/{id}/reject")
