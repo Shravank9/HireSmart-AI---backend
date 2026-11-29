@@ -99,7 +99,7 @@ public class AuthService {
 
         // Generate & send OTP
         String otp = generateAndSaveOtp(user.getEmail(), "REGISTRATION");
-        emailNotificationService.sendRegistrationOtp(user.getEmail(), otp);
+        emailNotificationService.sendRegistrationOtp(user.getEmail(), user.getFullName(), otp);
 
         String token = tokenProvider.generateToken(user.getEmail(), user.getId(), user.getRole(), user.getFullName());
         AuthDtos.AuthResponse response = new AuthDtos.AuthResponse(token, user.getId(), user.getEmail(), user.getFullName(), user.getRole());
@@ -155,6 +155,9 @@ public class AuthService {
                         userRepository.findByEmail(request.getEmail().toLowerCase().trim()).ifPresent(u -> {
                             u.setIsVerified(true);
                             userRepository.save(u);
+                            if ("REGISTRATION".equalsIgnoreCase(request.getPurpose())) {
+                                emailNotificationService.sendWelcomeEmail(u.getEmail(), u.getFullName(), u.getRole());
+                            }
                         });
                         return true;
                     }
@@ -169,7 +172,7 @@ public class AuthService {
                 .orElseThrow(() -> new IllegalArgumentException("No account found with email: " + email));
 
         String otp = generateAndSaveOtp(user.getEmail(), "PASSWORD_RESET");
-        emailNotificationService.sendPasswordResetOtp(user.getEmail(), otp);
+        emailNotificationService.sendPasswordResetOtp(user.getEmail(), user.getFullName(), otp);
     }
 
     @Transactional
@@ -200,14 +203,18 @@ public class AuthService {
     @Transactional
     public void resendOtp(String email, String purpose) {
         String cleanEmail = email.toLowerCase().trim();
+        User user = userRepository.findByEmail(cleanEmail).orElse(null);
+        String name = (user != null) ? user.getFullName() : null;
+
         if ("PASSWORD_RESET".equals(purpose)) {
-            userRepository.findByEmail(cleanEmail)
-                    .orElseThrow(() -> new IllegalArgumentException("No account found with this email."));
+            if (user == null) {
+                throw new IllegalArgumentException("No account found with this email.");
+            }
             String otp = generateAndSaveOtp(cleanEmail, purpose);
-            emailNotificationService.sendPasswordResetOtp(cleanEmail, otp);
+            emailNotificationService.sendPasswordResetOtp(cleanEmail, name, otp);
         } else {
             String otp = generateAndSaveOtp(cleanEmail, purpose != null ? purpose : "REGISTRATION");
-            emailNotificationService.sendRegistrationOtp(cleanEmail, otp);
+            emailNotificationService.sendRegistrationOtp(cleanEmail, name, otp);
         }
     }
 
