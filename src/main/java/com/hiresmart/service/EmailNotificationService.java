@@ -40,6 +40,9 @@ public class EmailNotificationService {
     @Value("${brevo.api-key:${BREVO_API_KEY:}}")
     private String brevoApiKey;
 
+    @Value("${resend.api-key:${RESEND_API_KEY:}}")
+    private String resendApiKey;
+
     public EmailNotificationService(@Autowired(required = false) @Nullable JavaMailSender mailSender,
             @Autowired(required = false) @Nullable ObjectMapper objectMapper) {
         this.mailSender = mailSender;
@@ -314,8 +317,12 @@ public class EmailNotificationService {
     }
 
     private void sendEmailDirect(String toEmail, String subject, String body, String htmlContent) {
-        // 1. Try Brevo HTTPS API First (Sends from hiresmartai22@gmail.com without
-        // needing a domain, never blocked)
+        // 1. Try Resend HTTPS API First (Never blocked on Render)
+        if (sendViaResend(toEmail, subject, htmlContent)) {
+            return;
+        }
+
+        // 2. Try Brevo HTTPS API (Never blocked on Render)
         if (sendViaBrevo(toEmail, subject, htmlContent)) {
             return;
         }
@@ -543,8 +550,12 @@ public class EmailNotificationService {
                 + "<p style=\"color: #94a3b8; font-size: 11px; text-align: center; margin: 0;\">© 2026 HireSmart AI. All rights reserved.</p>"
                 + "</div>";
 
-        // 1. Try Brevo HTTPS API First (Sends from hiresmartai22@gmail.com without
-        // needing a domain, never blocked)
+        // 1. Try Resend HTTPS API First
+        if (sendViaResend(toEmail, subject, htmlContent)) {
+            return;
+        }
+
+        // 2. Try Brevo HTTPS API First
         if (sendViaBrevo(toEmail, subject, htmlContent)) {
             return;
         }
@@ -627,6 +638,45 @@ public class EmailNotificationService {
             System.err.println("⚠️ [Direct SSL SMTP Error] " + e.getMessage());
             return false;
         }
+    }
+
+    private boolean sendViaResend(String toEmail, String subject, String htmlContent) {
+        String key = (resendApiKey != null && !resendApiKey.isBlank()) ? resendApiKey.trim()
+                : System.getenv("RESEND_API_KEY");
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            Map<String, Object> payload = Map.of(
+                    "from", "HireSmart AI <onboarding@resend.dev>",
+                    "to", List.of(toEmail),
+                    "subject", subject,
+                    "html", htmlContent);
+
+            String jsonPayload = objectMapper.writeValueAsString(payload);
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.resend.com/emails"))
+                    .header("Authorization", "Bearer " + key)
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                System.out.println("🚀 [Resend Email Sent] Successfully dispatched to " + toEmail
+                        + "! Response: " + response.body());
+                return true;
+            } else {
+                System.err.println("⚠️ [Resend Error] Code " + response.statusCode() + ": " + response.body());
+            }
+        } catch (Exception e) {
+            System.err.println("⚠️ [Resend Dispatch Error] " + e.getMessage());
+        }
+        return false;
     }
 
     private boolean sendViaBrevo(String toEmail, String subject, String htmlContent) {
