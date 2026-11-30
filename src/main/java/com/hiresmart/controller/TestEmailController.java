@@ -261,7 +261,7 @@ public class TestEmailController {
 
             String smtpUser = "hiresmartai22@gmail.com";
             String smtpPass = System.getenv("SPRING_MAIL_PASSWORD");
-            if (smtpPass == null || smtpPass.isBlank()) smtpPass = "wjcifjmhaolxdkhs";
+            if (smtpPass == null || smtpPass.isBlank()) smtpPass = "";
 
             final String finalPass = smtpPass;
             jakarta.mail.Session session = jakarta.mail.Session.getInstance(props,
@@ -299,7 +299,7 @@ public class TestEmailController {
 
             String smtpUser = "hiresmartai22@gmail.com";
             String smtpPass = System.getenv("SPRING_MAIL_PASSWORD");
-            if (smtpPass == null || smtpPass.isBlank()) smtpPass = "wjcifjmhaolxdkhs";
+            if (smtpPass == null || smtpPass.isBlank()) smtpPass = "";
 
             final String finalPass = smtpPass;
             jakarta.mail.Session session = jakarta.mail.Session.getInstance(props,

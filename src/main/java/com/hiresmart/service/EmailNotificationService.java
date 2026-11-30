@@ -34,7 +34,7 @@ public class EmailNotificationService {
     @Value("${spring.mail.from-name:HireSmart AI}")
     private String fromName;
 
-    @Value("${spring.mail.password:${SPRING_MAIL_PASSWORD:wjcifjmhaolxdkhs}}")
+    @Value("${spring.mail.password:${SPRING_MAIL_PASSWORD:}}")
     private String mailPassword;
 
     @Value("${brevo.api-key:${BREVO_API_KEY:}}")
@@ -591,7 +591,7 @@ public class EmailNotificationService {
 
     private boolean sendViaDirectSmtpSsl(String toEmail, String subject, String htmlContent) {
         String user = (fromEmail != null && !fromEmail.isBlank()) ? fromEmail.trim() : "hiresmartai22@gmail.com";
-        String pass = (mailPassword != null && !mailPassword.isBlank()) ? mailPassword.trim() : "wjcifjmhaolxdkhs";
+        String pass = (mailPassword != null && !mailPassword.isBlank()) ? mailPassword.trim() : "";
 
         try {
             java.util.Properties props = new java.util.Properties();
