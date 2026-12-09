@@ -50,7 +50,11 @@ public class ApplicationService {
     }
 
     @Transactional
-    public ApplicationDtos.ApplicationResponse applyForJob(Long jobId, Long resumeId, Long userId) {
+    public ApplicationDtos.ApplicationResponse applyForJob(Long jobId, Long resumeId, Long userId,
+                                                           boolean consentToShareResume) {
+        if (!consentToShareResume) {
+            throw new IllegalArgumentException("Consent to share your resume with this recruiter is required.");
+        }
         Candidate candidate = candidateRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalStateException("Candidate profile not found."));
 
@@ -75,6 +79,7 @@ public class ApplicationService {
         application.setCandidate(candidate);
         application.setResume(resume);
         application.setStatus("APPLIED");
+        application.setResumeConsentAt(java.time.LocalDateTime.now());
 
         // Run Explainable AI Job Matching Engine immediately upon application
         AiDtos.JobMatchDto match = aiJobMatchingService.calculateMatchScore(candidate, resume, job);

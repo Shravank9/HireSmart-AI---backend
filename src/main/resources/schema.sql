@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS applications (
     match_explanation TEXT,
     matched_skills TEXT,
     missing_skills TEXT,
+    resume_consent_at TIMESTAMP NULL,
     applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

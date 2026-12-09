@@ -3,8 +3,10 @@ package com.hiresmart.service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
@@ -12,8 +14,8 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import com.hiresmart.entity.Resume;
 
 import java.io.IOException;
-import java.util.Base64;
 import java.util.UUID;
+import java.util.Base64;
 
 @Service
 public class ResumeStorageService {
@@ -42,42 +44,29 @@ public class ResumeStorageService {
 
     /**
      * Uploads the resume PDF:
-     * 1. If Cloudflare R2 is configured, streams directly to Cloudflare R2 Cloud Object Storage.
-     * 2. If R2 is not configured, encodes directly to a Cloud Base64 Data URI for storage in TiDB Cloud MySQL.
-     * 3. NEVER writes or stores files to the local PC disk.
+     * Resume files are stored in private Cloudflare R2 object storage.
      */
-    public UploadResult uploadResume(MultipartFile file, Long candidateId) throws IOException {
+    public UploadResult uploadResume(MultipartFile file, Long candidateId, String contentType) throws IOException {
+        if (s3Client == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Private resume storage is not configured.");
+        }
         String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "resume.pdf";
         String cleanFilename = originalFilename.replaceAll("[^a-zA-Z0-9.-]", "_");
         String storageKey = "resumes/cand_" + candidateId + "_" + UUID.randomUUID().toString().substring(0, 8) + "_" + cleanFilename;
 
-        // 1. If Cloudflare R2 S3Client is configured, upload directly to Cloudflare R2 in cloud
-        if (s3Client != null) {
-            try {
-                PutObjectRequest putRequest = PutObjectRequest.builder()
-                        .bucket(bucketName)
-                        .key(storageKey)
-                        .contentType(file.getContentType() != null ? file.getContentType() : "application/pdf")
-                        .contentLength(file.getSize())
-                        .build();
-
-                s3Client.putObject(putRequest, RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
-                
-                return new UploadResult(storageKey, "");
-            } catch (Exception e) {
-                throw new IllegalStateException("Resume upload to private object storage failed.", e);
-            }
+        try {
+            PutObjectRequest putRequest = PutObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(storageKey)
+                    .contentType(contentType)
+                    .contentLength(file.getSize())
+                    .build();
+            s3Client.putObject(putRequest, RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
+            return new UploadResult(storageKey, "");
+        } catch (Exception e) {
+            throw new IllegalStateException("Resume upload to private object storage failed.", e);
         }
-
-        // 2. Cloud Fallback: Convert to Base64 Data URI to store in TiDB Cloud MySQL (Zero local disk storage)
-        String mimeType = file.getContentType() != null && !file.getContentType().isBlank() 
-                ? file.getContentType() 
-                : "application/pdf";
-        String base64Data = Base64.getEncoder().encodeToString(file.getBytes());
-        String cloudDataUrl = "data:" + mimeType + ";base64," + base64Data;
-
-        System.out.println("☁️ [Cloud Database Storage] Saved to TiDB Cloud (0 bytes stored on local PC disk).");
-        return new UploadResult(storageKey, cloudDataUrl);
     }
 
     public byte[] downloadResume(Resume resume) {

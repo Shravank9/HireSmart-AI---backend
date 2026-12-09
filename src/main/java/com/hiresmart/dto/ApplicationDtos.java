@@ -8,11 +8,16 @@ public class ApplicationDtos {
     public static class ApplyRequest {
         private Long jobId;
         private Long resumeId;
+        private boolean consentToShareResume;
 
         public Long getJobId() { return jobId; }
         public void setJobId(Long jobId) { this.jobId = jobId; }
         public Long getResumeId() { return resumeId; }
         public void setResumeId(Long resumeId) { this.resumeId = resumeId; }
+        public boolean isConsentToShareResume() { return consentToShareResume; }
+        public void setConsentToShareResume(boolean consentToShareResume) {
+            this.consentToShareResume = consentToShareResume;
+        }
     }
 
     public static class StatusUpdateRequest {

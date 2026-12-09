@@ -7,18 +7,14 @@ import org.apache.poi.hwpf.HWPFDocument;
 import org.apache.poi.hwpf.extractor.WordExtractor;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
-import org.apache.tika.Tika;
-import org.apache.tika.metadata.Metadata;
-import org.apache.tika.parser.AutoDetectParser;
-import org.apache.tika.parser.ParseContext;
-import org.apache.tika.sax.BodyContentHandler;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -30,12 +26,14 @@ import java.util.regex.Pattern;
  *   1. Apache PDFBox 3.x  — for PDF files (fastest, most accurate for structured PDFs)
  *   2. Apache POI poi-ooxml — for DOCX (Office Open XML) files
  *   3. Apache POI poi-scratchpad — for legacy DOC (Office 97-2003) files
- *   4. Apache Tika AutoDetectParser — universal fallback for all other MIME types
- *
  * No Python, no external microservice.
  */
 @Service
 public class ResumeExtractionService {
+    private static final long MAX_RESUME_SIZE = 15L * 1024 * 1024;
+    private static final byte[] DOC_SIGNATURE = new byte[] {
+            (byte) 0xd0, (byte) 0xcf, 0x11, (byte) 0xe0, (byte) 0xa1, (byte) 0xb1, 0x1a, (byte) 0xe1
+    };
 
     // Supported MIME types
     private static final List<String> PDF_TYPES  = List.of("application/pdf");
@@ -48,15 +46,15 @@ public class ResumeExtractionService {
     // =========================================================
 
     /**
-     * Extracts plain text from a resume file (PDF / DOCX / DOC / TXT / ODT).
+     * Extracts plain text from a PDF, DOCX, or DOC resume.
      *
      * @param file Spring MultipartFile received from the upload endpoint
-     * @return Extracted plain-text content (never null, may be a warning message)
+     * @return Extracted plain-text content
      * @throws IOException if the byte[] cannot be read from the file
      */
     public String extractText(MultipartFile file) throws IOException {
         byte[] bytes = file.getBytes();
-        String contentType = detectContentType(file, bytes);
+        String contentType = validateUpload(file, bytes);
 
         try {
             if (PDF_TYPES.contains(contentType)) {
@@ -66,15 +64,69 @@ public class ResumeExtractionService {
             } else if (DOC_TYPES.contains(contentType)) {
                 return extractFromDoc(bytes);
             } else {
-                // Tika universal fallback — handles ODT, RTF, TXT, HTML, etc.
-                return extractWithTika(bytes, contentType);
+                throw new IOException("Unsupported resume format.");
             }
         } catch (Exception e) {
-            // Log and return a recoverable message rather than breaking the upload flow
-            System.err.println("[ResumeExtractionService] Extraction error (" + contentType + "): " + e.getMessage());
-            return "Resume text extraction encountered an error (" + e.getMessage() + "). " +
-                   "Manual review required. File: " + file.getOriginalFilename();
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The uploaded resume could not be parsed.", e);
         }
+    }
+
+    public String validateUpload(MultipartFile file) throws IOException {
+        if (file == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a resume file to upload.");
+        }
+        return validateUpload(file, file.getBytes());
+    }
+
+    private String validateUpload(MultipartFile file, byte[] bytes) {
+        if (file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a non-empty resume file.");
+        }
+        if (file.getSize() > MAX_RESUME_SIZE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Resume files must be 15 MB or smaller.");
+        }
+
+        String filename = file.getOriginalFilename();
+        if (filename == null || filename.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The resume filename is required.");
+        }
+        String lowerFilename = filename.toLowerCase(java.util.Locale.ROOT);
+        String expectedType;
+        boolean validSignature;
+        if (lowerFilename.endsWith(".pdf")) {
+            expectedType = "application/pdf";
+            validSignature = bytes.length >= 5 && bytes[0] == '%' && bytes[1] == 'P'
+                    && bytes[2] == 'D' && bytes[3] == 'F' && bytes[4] == '-';
+        } else if (lowerFilename.endsWith(".docx")) {
+            expectedType = DOCX_TYPES.get(0);
+            validSignature = bytes.length >= 4 && bytes[0] == 'P' && bytes[1] == 'K'
+                    && bytes[2] == 0x03 && bytes[3] == 0x04;
+        } else if (lowerFilename.endsWith(".doc")) {
+            expectedType = DOC_TYPES.get(0);
+            validSignature = startsWith(bytes, DOC_SIGNATURE);
+        } else {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PDF, DOC, and DOCX resumes are supported.");
+        }
+
+        if (!validSignature) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The file content does not match its filename.");
+        }
+        String declared = file.getContentType();
+        if (declared != null && !declared.isBlank()
+                && !"application/octet-stream".equalsIgnoreCase(declared)
+                && !"binary/octet-stream".equalsIgnoreCase(declared)
+                && !expectedType.equalsIgnoreCase(declared)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The uploaded resume content type is not supported.");
+        }
+        return expectedType;
+    }
+
+    private boolean startsWith(byte[] content, byte[] signature) {
+        if (content.length < signature.length) return false;
+        for (int i = 0; i < signature.length; i++) {
+            if (content[i] != signature[i]) return false;
+        }
+        return true;
     }
 
     // =========================================================
@@ -96,8 +148,7 @@ public class ResumeExtractionService {
             stripper.setAddMoreFormatting(false);
             String text = stripper.getText(document);
             if (text == null || text.isBlank()) {
-                return "[PDF parsed but no selectable text found — document may be scanned or image-based. " +
-                       "Consider re-uploading a text-searchable PDF.]";
+                throw new IOException("The PDF contains no extractable text.");
             }
             return text.trim();
         }
@@ -113,7 +164,7 @@ public class ResumeExtractionService {
              XWPFWordExtractor extractor = new XWPFWordExtractor(doc)) {
             String text = extractor.getText();
             if (text == null || text.isBlank()) {
-                return "[DOCX parsed but contained no readable text content.]";
+                throw new IOException("The DOCX contains no extractable text.");
             }
             return text.trim();
         }
@@ -130,83 +181,10 @@ public class ResumeExtractionService {
             String[] paragraphs = extractor.getParagraphText();
             String text = String.join("\n", paragraphs).trim();
             if (text.isBlank()) {
-                return "[DOC parsed but contained no readable text content.]";
+                throw new IOException("The DOC contains no extractable text.");
             }
             return text;
         }
-    }
-
-    // =========================================================
-    // Universal fallback — Apache Tika AutoDetectParser
-    // =========================================================
-
-    private String extractWithTika(byte[] bytes, String contentType) {
-        try (InputStream is = new ByteArrayInputStream(bytes)) {
-            // BodyContentHandler with -1 = no character limit
-            BodyContentHandler handler = new BodyContentHandler(-1);
-            Metadata metadata = new Metadata();
-            ParseContext context = new ParseContext();
-            AutoDetectParser parser = new AutoDetectParser();
-            parser.parse(is, handler, metadata, context);
-            String text = handler.toString().trim();
-            if (text.isBlank()) {
-                // Tika simple text extraction fallback
-                Tika tika = new Tika();
-                text = tika.parseToString(new ByteArrayInputStream(bytes));
-            }
-            return text.isBlank()
-                    ? "[Document parsed (" + contentType + ") but no readable text was found.]"
-                    : text.trim();
-        } catch (Exception e) {
-            System.err.println("[Tika] Parsing failed: " + e.getMessage());
-            return "[Unable to extract text from document type: " + contentType + ". Error: " + e.getMessage() + "]";
-        }
-    }
-
-    // =========================================================
-    // MIME type detection
-    // =========================================================
-
-    private String detectContentType(MultipartFile file, byte[] bytes) {
-        // 1. Trust the declared content type if it is specific
-        String declared = file.getContentType();
-        if (declared != null && !declared.isBlank()
-                && !declared.equals("application/octet-stream")
-                && !declared.equals("binary/octet-stream")) {
-            return declared.toLowerCase().trim();
-        }
-        // 2. Sniff from magic bytes if content-type is generic/unknown
-        return sniffMimeType(bytes, file.getOriginalFilename());
-    }
-
-    private String sniffMimeType(byte[] bytes, String filename) {
-        // PDF magic: %PDF
-        if (bytes.length >= 4 && bytes[0] == '%' && bytes[1] == 'P' && bytes[2] == 'D' && bytes[3] == 'F') {
-            return "application/pdf";
-        }
-        // DOCX / XLSX / PPTX — ZIP-based OPC container
-        if (bytes.length >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 0x03 && bytes[3] == 0x04) {
-            if (filename != null && filename.toLowerCase().endsWith(".docx")) {
-                return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-            }
-        }
-        // Legacy DOC — Compound Document File Format (D0 CF 11 E0)
-        if (bytes.length >= 4
-                && (bytes[0] & 0xFF) == 0xD0 && (bytes[1] & 0xFF) == 0xCF
-                && (bytes[2] & 0xFF) == 0x11 && (bytes[3] & 0xFF) == 0xE0) {
-            return "application/msword";
-        }
-        // Fall back to extension
-        if (filename != null) {
-            String lower = filename.toLowerCase();
-            if (lower.endsWith(".pdf"))  return "application/pdf";
-            if (lower.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-            if (lower.endsWith(".doc"))  return "application/msword";
-            if (lower.endsWith(".txt"))  return "text/plain";
-            if (lower.endsWith(".rtf"))  return "application/rtf";
-            if (lower.endsWith(".odt"))  return "application/vnd.oasis.opendocument.text";
-        }
-        return "application/octet-stream";
     }
 
     // =========================================================

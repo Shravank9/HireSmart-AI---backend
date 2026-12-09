@@ -30,7 +30,8 @@ public class ApplicationController {
                                                                            Authentication authentication) {
         Claims claims = (Claims) authentication.getDetails();
         Long userId = claims.get("userId", Long.class);
-        return ResponseEntity.ok(applicationService.applyForJob(request.getJobId(), request.getResumeId(), userId));
+        return ResponseEntity.ok(applicationService.applyForJob(request.getJobId(), request.getResumeId(), userId,
+                request.isConsentToShareResume()));
     }
 
     @GetMapping("/my")

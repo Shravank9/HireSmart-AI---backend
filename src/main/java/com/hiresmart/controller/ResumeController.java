@@ -80,13 +80,12 @@ public class ResumeController {
         Candidate candidate = candidateRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalStateException("Candidate profile not found."));
 
-        // 1. Upload to Cloudflare R2 (or DB base64 fallback)
-        ResumeStorageService.UploadResult uploadResult = resumeStorageService.uploadResume(file, candidate.getId());
-
-        // 2. Extract text using Java-only library chain (PDFBox → POI → Tika)
+        String contentType = resumeExtractionService.validateUpload(file);
         String extractedText = resumeExtractionService.extractText(file);
 
-        // 3. Auto-extract skills and sync to candidate.skillsJson
+        ResumeStorageService.UploadResult uploadResult = resumeStorageService.uploadResume(file, candidate.getId(), contentType);
+
+        // Auto-extract skills and sync to candidate.skillsJson
         List<String> dynamicSkills = resumeExtractionService.extractDynamicSkills(extractedText);
         if (!dynamicSkills.isEmpty()) {
             try {
@@ -95,18 +94,18 @@ public class ResumeController {
             } catch (JsonProcessingException ignored) {}
         }
 
-        // 4. Save resume metadata and storage link to MySQL
+        // Save resume metadata and storage link to MySQL
         Resume resume = new Resume();
         resume.setCandidate(candidate);
         resume.setOriginalFilename(file.getOriginalFilename());
         resume.setStorageKey(uploadResult.getStorageKey());
         resume.setStorageUrl(uploadResult.getStorageUrl());
         resume.setFileSize(file.getSize());
-        resume.setContentType(file.getContentType());
+        resume.setContentType(contentType);
         resume.setExtractedText(extractedText);
         resume = resumeRepository.save(resume);
 
-        // 5. AI/NLP Resume Analysis (Gemini if key set, else Java NLP engine)
+        // AI/NLP Resume Analysis (Gemini if key set, else Java NLP engine)
         AiDtos.ResumeAnalysisDto analysisDto = aiResumeAnalysisService.analyzeResumeText(extractedText);
         ResumeAnalysis analysis = new ResumeAnalysis();
         analysis.setResume(resume);
@@ -131,6 +130,7 @@ public class ResumeController {
                 "resumeId", resume.getId(),
                 "originalFilename", resume.getOriginalFilename(),
                 "storageUrl", "/api/resumes/" + resume.getId() + "/download",
+                "resume", toResumeResponse(resume),
                 "extractedSkillsCount", dynamicSkills.size(),
                 "analysis", analysisDto
         ));

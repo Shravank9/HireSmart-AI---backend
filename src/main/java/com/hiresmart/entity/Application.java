@@ -58,6 +58,9 @@ public class Application {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt = LocalDateTime.now();
 
+    @Column(name = "resume_consent_at")
+    private LocalDateTime resumeConsentAt;
+
     public Application() {}
 
     public Long getId() { return id; }
@@ -90,4 +93,6 @@ public class Application {
     public void setAppliedAt(LocalDateTime appliedAt) { this.appliedAt = appliedAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public LocalDateTime getResumeConsentAt() { return resumeConsentAt; }
+    public void setResumeConsentAt(LocalDateTime resumeConsentAt) { this.resumeConsentAt = resumeConsentAt; }
 }
