@@ -44,17 +44,22 @@ public class AiResumeAnalysisService {
     );
 
     public AiDtos.ResumeAnalysisDto analyzeResumeText(String resumeText) {
-        // 1. If Gemini or OpenAI API key is present, attempt LLM call
+        // 1. If Gemini API key is present, attempt LLM call and enrich with transparent ATS metrics
         String activeKey = getEffectiveGeminiKey();
         if (activeKey != null && !activeKey.trim().isEmpty()) {
             try {
-                return callGeminiForResumeAnalysis(resumeText, activeKey);
+                AiDtos.ResumeAnalysisDto geminiDto = callGeminiForResumeAnalysis(resumeText, activeKey);
+                if (geminiDto.getTechnicalSkills() == null || geminiDto.getTechnicalSkills().isEmpty()) {
+                    geminiDto.setTechnicalSkills(resumeExtractionService.extractDynamicSkills(resumeText));
+                }
+                populateAtsMetrics(geminiDto, resumeText, geminiDto.getTechnicalSkills());
+                return geminiDto;
             } catch (Exception e) {
                 System.err.println("Gemini API call failed, falling back to NLP analyzer: " + e.getMessage());
             }
         }
 
-        // 2. Deterministic AI / NLP Analysis Engine (Guaranteed zero-failure for Hackathon)
+        // 2. Deterministic AI / NLP Analysis Engine
         return performDeterministicNlpAnalysis(resumeText);
     }
 
@@ -82,11 +87,7 @@ public class AiResumeAnalysisService {
             }
         }
         if (detectedSoftSkills.isEmpty()) {
-            detectedSoftSkills.addAll(Arrays.asList("Problem Solving", "Agile Collaboration", "System Design"));
-        }
-
-        if (detectedTechSkills.isEmpty()) {
-            detectedTechSkills = new ArrayList<>(Arrays.asList("Java", "Spring Boot", "React.js", "SQL", "REST APIs"));
+            detectedSoftSkills.add("Communication");
         }
 
         dto.setTechnicalSkills(detectedTechSkills);
@@ -94,11 +95,13 @@ public class AiResumeAnalysisService {
 
         int expYears = resumeExtractionService.extractYearsOfExperience(text);
 
-        // Synthesize Summary
-        dto.setSummary("Dedicated software engineering candidate with practical background in " +
-                String.join(", ", detectedTechSkills.subList(0, Math.min(4, detectedTechSkills.size()))) +
-                (expYears > 0 ? ". Approximately " + expYears + " years of professional experience." :
-                        ". Entry-level candidate with strong academic foundation."));
+        // Synthesize Summary without fabricating skills not found in resume
+        String skillsSnippet = detectedTechSkills.isEmpty()
+                ? "software and technical competencies"
+                : String.join(", ", detectedTechSkills.subList(0, Math.min(4, detectedTechSkills.size())));
+        dto.setSummary("Candidate profile extracted dynamically for " + skillsSnippet +
+                (expYears > 0 ? " with approximately " + expYears + " year(s) of experience."
+                        : " at entry/early-career stage."));
 
         // Education & Experience
         String lowerText = text.toLowerCase();
@@ -140,7 +143,79 @@ public class AiResumeAnalysisService {
                 "Cloud Systems Software Engineer"
         ));
 
+        populateAtsMetrics(dto, text, detectedTechSkills);
         return dto;
+    }
+
+    public void populateAtsMetrics(AiDtos.ResumeAnalysisDto dto, String text, List<String> extractedSkills) {
+        String safeText = text == null ? "" : text;
+        String lower = safeText.toLowerCase(Locale.ROOT);
+
+        // 1. Contact & Header (max 20)
+        int contactScore = 0;
+        String email = resumeExtractionService.extractEmail(safeText);
+        String phone = resumeExtractionService.extractPhone(safeText);
+        if (!email.isBlank()) contactScore += 10;
+        if (!phone.isBlank()) contactScore += 10;
+
+        // 2. Section Completeness (max 30 = 5 key sections x 6 pts)
+        int sectionScore = 0;
+        List<String> missingSections = new ArrayList<>();
+        if (lower.contains("summary") || lower.contains("objective") || lower.contains("profile")) {
+            sectionScore += 6;
+        } else {
+            missingSections.add("Professional Summary");
+        }
+        if (lower.contains("skill") || lower.contains("technologies") || lower.contains("competencies")) {
+            sectionScore += 6;
+        } else {
+            missingSections.add("Technical Skills Section");
+        }
+        if (lower.contains("education") || lower.contains("university") || lower.contains("college") || lower.contains("b.tech") || lower.contains("degree")) {
+            sectionScore += 6;
+        } else {
+            missingSections.add("Education Details");
+        }
+        if (lower.contains("experience") || lower.contains("internship") || lower.contains("employment") || lower.contains("work history")) {
+            sectionScore += 6;
+        } else {
+            missingSections.add("Work Experience / Internships");
+        }
+        if (lower.contains("project") || lower.contains("certification") || lower.contains("achievement")) {
+            sectionScore += 6;
+        } else {
+            missingSections.add("Projects or Certifications");
+        }
+
+        // 3. Skills Density (max 30)
+        int skillCount = extractedSkills != null ? extractedSkills.size() : 0;
+        int skillsScore = Math.min(30, skillCount * 4);
+
+        // 4. Readability & Measurable Impact (max 20)
+        int impactScore = 0;
+        String[] words = safeText.trim().isEmpty() ? new String[0] : safeText.trim().split("\\s+");
+        if (words.length >= 150 && words.length <= 1500) {
+            impactScore += 10;
+        } else if (words.length >= 60) {
+            impactScore += 5;
+        }
+        if (safeText.matches("(?s).*\\d+(%|\\+|x|ms|s|k|M).*")) {
+            impactScore += 10;
+        } else if (safeText.matches("(?s).*\\d+.*")) {
+            impactScore += 5;
+        }
+
+        int total = Math.max(0, Math.min(100, contactScore + sectionScore + skillsScore + impactScore));
+        Map<String, Integer> breakdown = new LinkedHashMap<>();
+        breakdown.put("contactAndHeader", contactScore);
+        breakdown.put("sectionCompleteness", sectionScore);
+        breakdown.put("skillsDensity", skillsScore);
+        breakdown.put("impactAndReadability", impactScore);
+
+        dto.setAtsScore(total);
+        dto.setAtsScoreBreakdown(breakdown);
+        dto.setMissingSections(missingSections);
+        dto.setAtsDisclaimer("Estimated HireSmart AI ATS assessment (Contact 20% + Sections 30% + Extracted Skills 30% + Readability & Metrics 20%). Individual company ATS filters may vary.");
     }
 
     private String getEffectiveGeminiKey() {

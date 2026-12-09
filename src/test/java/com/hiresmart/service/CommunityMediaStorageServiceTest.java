@@ -1,5 +1,6 @@
 package com.hiresmart.service;
 
+import com.hiresmart.storage.CloudflareR2StorageProvider;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
@@ -9,7 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CommunityMediaStorageServiceTest {
-    private final CommunityMediaStorageService storageService = new CommunityMediaStorageService(null);
+    private final CommunityMediaStorageService storageService =
+            new CommunityMediaStorageService(new CloudflareR2StorageProvider(null, "smart-recruitment-files"));
 
     @Test
     void rejectsUnsupportedContentEvenWhenClientClaimsItIsAnImage() {

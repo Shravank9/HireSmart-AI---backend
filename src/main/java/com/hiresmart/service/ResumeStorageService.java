@@ -1,33 +1,25 @@
 package com.hiresmart.service;
 
+import com.hiresmart.entity.Resume;
+import com.hiresmart.storage.ObjectStorageProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.lang.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.GetObjectRequest;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import com.hiresmart.entity.Resume;
 
 import java.io.IOException;
-import java.util.UUID;
 import java.util.Base64;
+import java.util.UUID;
 
 @Service
 public class ResumeStorageService {
 
-    @Nullable
-    private final S3Client s3Client;
+    private final ObjectStorageProvider storageProvider;
 
-    @Value("${cloudflare.r2.bucket-name:${app.r2.bucket:smart-recruitment-files}}")
-    private String bucketName;
-
-    public ResumeStorageService(@Autowired(required = false) @Nullable S3Client s3Client) {
-        this.s3Client = s3Client;
+    @Autowired
+    public ResumeStorageService(ObjectStorageProvider storageProvider) {
+        this.storageProvider = storageProvider;
     }
 
     public static class UploadResult {
@@ -43,11 +35,10 @@ public class ResumeStorageService {
     }
 
     /**
-     * Uploads the resume PDF:
-     * Resume files are stored in private Cloudflare R2 object storage.
+     * Uploads the resume document to the configured private cloud object storage provider.
      */
     public UploadResult uploadResume(MultipartFile file, Long candidateId, String contentType) throws IOException {
-        if (s3Client == null) {
+        if (!storageProvider.isAvailable()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Private resume storage is not configured.");
         }
@@ -56,13 +47,8 @@ public class ResumeStorageService {
         String storageKey = "resumes/cand_" + candidateId + "_" + UUID.randomUUID().toString().substring(0, 8) + "_" + cleanFilename;
 
         try {
-            PutObjectRequest putRequest = PutObjectRequest.builder()
-                    .bucket(bucketName)
-                    .key(storageKey)
-                    .contentType(contentType)
-                    .contentLength(file.getSize())
-                    .build();
-            s3Client.putObject(putRequest, RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
+            byte[] bytes = file.getBytes();
+            storageProvider.putObject(storageKey, bytes, contentType);
             return new UploadResult(storageKey, "");
         } catch (Exception e) {
             throw new IllegalStateException("Resume upload to private object storage failed.", e);
@@ -78,12 +64,21 @@ public class ResumeStorageService {
             }
             return Base64.getDecoder().decode(storageUrl.substring(commaIndex + 1));
         }
-        if (s3Client == null) {
-            throw new IllegalStateException("Private object storage is not configured for this resume.");
+        if (!storageProvider.isAvailable()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Private object storage is not configured for this resume.");
         }
-        return s3Client.getObjectAsBytes(GetObjectRequest.builder()
-                .bucket(bucketName)
-                .key(resume.getStorageKey())
-                .build()).asByteArray();
+        return storageProvider.getObject(resume.getStorageKey());
+    }
+
+    public void deleteResumeObject(String storageKey) {
+        if (storageKey == null || storageKey.isBlank() || !storageProvider.isAvailable()) {
+            return;
+        }
+        try {
+            storageProvider.deleteObject(storageKey);
+        } catch (Exception ignored) {
+            // Best-effort cleanup of old cloud object
+        }
     }
 }

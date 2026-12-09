@@ -6,6 +6,7 @@ import com.hiresmart.dto.AiDtos;
 import com.hiresmart.entity.Candidate;
 import com.hiresmart.entity.Job;
 import com.hiresmart.entity.Resume;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -16,6 +17,16 @@ import java.util.*;
 public class AiJobMatchingService {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ResumeExtractionService resumeExtractionService;
+
+    @Autowired
+    public AiJobMatchingService(ResumeExtractionService resumeExtractionService) {
+        this.resumeExtractionService = resumeExtractionService;
+    }
+
+    public AiJobMatchingService() {
+        this.resumeExtractionService = new ResumeExtractionService();
+    }
 
     /**
      * Calculates explainable candidate-job matching score based on:
@@ -27,14 +38,16 @@ public class AiJobMatchingService {
     public AiDtos.JobMatchDto calculateMatchScore(Candidate candidate, Resume resume, Job job) {
         AiDtos.JobMatchDto result = new AiDtos.JobMatchDto();
 
-        // 1. Parse Required Skills
+        // 1. Parse Required Skills (fallback to dynamic extraction from job title/description, never hardcoded Java)
         List<String> requiredSkills = parseJsonList(job.getRequiredSkills());
         if (requiredSkills.isEmpty()) {
-            requiredSkills = Arrays.asList("Java", "Spring Boot", "REST APIs", "MySQL");
+            String jobText = ((job.getTitle() != null ? job.getTitle() : "") + " " +
+                    (job.getDescription() != null ? job.getDescription() : "")).trim();
+            requiredSkills = resumeExtractionService.extractDynamicSkills(jobText);
         }
 
         // 2. Parse Candidate Skills & Extracted Resume Text
-        String resumeText = resume.getExtractedText().toLowerCase();
+        String resumeText = resume.getExtractedText() != null ? resume.getExtractedText().toLowerCase() : "";
         List<String> candidateSkills = parseJsonList(candidate.getSkillsJson());
         Set<String> candidateSkillSet = new HashSet<>();
         for (String s : candidateSkills) candidateSkillSet.add(s.toLowerCase());

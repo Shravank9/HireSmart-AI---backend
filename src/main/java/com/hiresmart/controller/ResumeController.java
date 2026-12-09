@@ -157,17 +157,113 @@ public class ResumeController {
         return ResponseEntity.ok(toResumeResponse(loadAuthorizedResume(id, authentication)));
     }
 
+    @GetMapping("/{id}/analysis")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> getResumeAnalysis(@PathVariable Long id, Authentication authentication) {
+        Resume resume = loadAuthorizedResume(id, authentication);
+        return ResponseEntity.ok(loadOrComputeAnalysis(resume));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public ResponseEntity<?> replaceResume(@PathVariable Long id,
+                                           @RequestParam("file") MultipartFile file,
+                                           Authentication authentication) throws IOException {
+        Resume resume = loadAuthorizedResume(id, authentication);
+        Claims claims = (Claims) authentication.getDetails();
+        Long userId = claims.get("userId", Long.class);
+        if (!resume.getCandidate().getUser().getId().equals(userId)) {
+            throw new AccessDeniedException("You can only replace your own resume.");
+        }
+
+        String contentType = resumeExtractionService.validateUpload(file);
+        String extractedText = resumeExtractionService.extractText(file);
+        String previousStorageKey = resume.getStorageKey();
+
+        ResumeStorageService.UploadResult uploadResult =
+                resumeStorageService.uploadResume(file, resume.getCandidate().getId(), contentType);
+
+        List<String> dynamicSkills = resumeExtractionService.extractDynamicSkills(extractedText);
+        if (!dynamicSkills.isEmpty()) {
+            try {
+                Candidate candidate = resume.getCandidate();
+                candidate.setSkillsJson(objectMapper.writeValueAsString(dynamicSkills));
+                candidateRepository.save(candidate);
+            } catch (JsonProcessingException ignored) {}
+        }
+
+        resume.setOriginalFilename(file.getOriginalFilename());
+        resume.setStorageKey(uploadResult.getStorageKey());
+        resume.setStorageUrl(uploadResult.getStorageUrl());
+        resume.setFileSize(file.getSize());
+        resume.setContentType(contentType);
+        resume.setExtractedText(extractedText);
+        resume = resumeRepository.save(resume);
+
+        resumeStorageService.deleteResumeObject(previousStorageKey);
+
+        AiDtos.ResumeAnalysisDto analysisDto = aiResumeAnalysisService.analyzeResumeText(extractedText);
+        ResumeAnalysis analysis = resumeAnalysisRepository.findByResumeId(resume.getId()).orElseGet(ResumeAnalysis::new);
+        analysis.setResume(resume);
+        analysis.setSummary(analysisDto.getSummary());
+        analysis.setEducationSummary(analysisDto.getEducationSummary());
+        analysis.setExperienceSummary(analysisDto.getExperienceSummary());
+        try {
+            analysis.setTechnicalSkills(objectMapper.writeValueAsString(analysisDto.getTechnicalSkills()));
+            analysis.setSoftSkills(objectMapper.writeValueAsString(analysisDto.getSoftSkills()));
+            analysis.setStrengths(objectMapper.writeValueAsString(analysisDto.getStrengths()));
+            analysis.setGapsMissingInfo(objectMapper.writeValueAsString(analysisDto.getGapsMissingInfo()));
+            analysis.setSuggestedImprovements(objectMapper.writeValueAsString(analysisDto.getSuggestedImprovements()));
+            analysis.setPotentialJobRoles(objectMapper.writeValueAsString(analysisDto.getPotentialJobRoles()));
+            analysis.setRawAiResponse(objectMapper.writeValueAsString(analysisDto));
+        } catch (JsonProcessingException ignored) {}
+        resumeAnalysisRepository.save(analysis);
+
+        return ResponseEntity.ok(Map.of(
+                "message", "Resume replaced and re-analyzed successfully!",
+                "resume", toResumeResponse(resume),
+                "analysis", analysisDto
+        ));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public ResponseEntity<?> deleteResume(@PathVariable Long id, Authentication authentication) {
+        Resume resume = loadAuthorizedResume(id, authentication);
+        Claims claims = (Claims) authentication.getDetails();
+        Long userId = claims.get("userId", Long.class);
+        if (!resume.getCandidate().getUser().getId().equals(userId)) {
+            throw new AccessDeniedException("You can only delete your own resume.");
+        }
+        if (applicationRepository.existsByResumeId(id)) {
+            throw new IllegalStateException("This resume is linked to an existing job application and cannot be deleted. Use Replace to update the file.");
+        }
+        resumeAnalysisRepository.findByResumeId(id).ifPresent(resumeAnalysisRepository::delete);
+        String storageKey = resume.getStorageKey();
+        resumeRepository.delete(resume);
+        resumeStorageService.deleteResumeObject(storageKey);
+        return ResponseEntity.ok(Map.of("message", "Resume deleted successfully."));
+    }
+
     @GetMapping("/{id}/download")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<byte[]> downloadResume(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<byte[]> downloadResume(@PathVariable Long id,
+                                                 @RequestParam(defaultValue = "false") boolean inline,
+                                                 Authentication authentication) {
         Resume resume = loadAuthorizedResume(id, authentication);
         byte[] content = resumeStorageService.downloadResume(resume);
-        ContentDisposition disposition = ContentDisposition.attachment()
+        ContentDisposition disposition = (inline ? ContentDisposition.inline() : ContentDisposition.attachment())
                 .filename(resume.getOriginalFilename(), StandardCharsets.UTF_8)
                 .build();
+        MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        if (resume.getContentType() != null && !resume.getContentType().isBlank()) {
+            try {
+                mediaType = MediaType.parseMediaType(resume.getContentType());
+            } catch (Exception ignored) {}
+        }
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .contentType(mediaType)
                 .body(content);
     }
 
@@ -201,5 +297,32 @@ public class ResumeController {
         response.put("extractedText", resume.getExtractedText());
         response.put("uploadTimestamp", resume.getUploadTimestamp());
         return response;
+    }
+
+    private AiDtos.ResumeAnalysisDto loadOrComputeAnalysis(Resume resume) {
+        var existingOpt = resumeAnalysisRepository.findByResumeId(resume.getId());
+        if (existingOpt.isPresent()) {
+            ResumeAnalysis existing = existingOpt.get();
+            if (existing.getRawAiResponse() != null && !existing.getRawAiResponse().isBlank()) {
+                try {
+                    AiDtos.ResumeAnalysisDto parsed = objectMapper.readValue(
+                            existing.getRawAiResponse(), AiDtos.ResumeAnalysisDto.class);
+                    if (parsed.getAtsScore() == null) {
+                        aiResumeAnalysisService.populateAtsMetrics(
+                                parsed, resume.getExtractedText(), parsed.getTechnicalSkills());
+                    }
+                    return parsed;
+                } catch (Exception ignored) {}
+            }
+        }
+        return aiResumeAnalysisService.analyzeResumeText(resume.getExtractedText() != null ? resume.getExtractedText() : "");
+    }
+
+    @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
+    public ResponseEntity<Map<String, String>> handleBadRequest(RuntimeException ex) {
+        return ResponseEntity.badRequest().body(Map.of(
+                "error", ex.getMessage(),
+                "message", ex.getMessage()
+        ));
     }
 }

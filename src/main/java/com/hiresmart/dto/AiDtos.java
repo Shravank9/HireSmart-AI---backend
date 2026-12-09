@@ -2,6 +2,7 @@ package com.hiresmart.dto;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 public class AiDtos {
 
@@ -17,6 +18,10 @@ public class AiDtos {
         private List<String> gapsMissingInfo;
         private List<String> suggestedImprovements;
         private List<String> potentialJobRoles;
+        private Integer atsScore;
+        private Map<String, Integer> atsScoreBreakdown;
+        private List<String> missingSections;
+        private String atsDisclaimer;
 
         public String getCandidateName() { return candidateName; }
         public void setCandidateName(String candidateName) { this.candidateName = candidateName; }
@@ -40,6 +45,14 @@ public class AiDtos {
         public void setSuggestedImprovements(List<String> suggestedImprovements) { this.suggestedImprovements = suggestedImprovements; }
         public List<String> getPotentialJobRoles() { return potentialJobRoles; }
         public void setPotentialJobRoles(List<String> potentialJobRoles) { this.potentialJobRoles = potentialJobRoles; }
+        public Integer getAtsScore() { return atsScore; }
+        public void setAtsScore(Integer atsScore) { this.atsScore = atsScore; }
+        public Map<String, Integer> getAtsScoreBreakdown() { return atsScoreBreakdown; }
+        public void setAtsScoreBreakdown(Map<String, Integer> atsScoreBreakdown) { this.atsScoreBreakdown = atsScoreBreakdown; }
+        public List<String> getMissingSections() { return missingSections; }
+        public void setMissingSections(List<String> missingSections) { this.missingSections = missingSections; }
+        public String getAtsDisclaimer() { return atsDisclaimer; }
+        public void setAtsDisclaimer(String atsDisclaimer) { this.atsDisclaimer = atsDisclaimer; }
     }
 
     public static class JobMatchDto {
