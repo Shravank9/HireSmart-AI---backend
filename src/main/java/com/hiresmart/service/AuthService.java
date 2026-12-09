@@ -10,6 +10,7 @@ import com.hiresmart.entity.*;
 import com.hiresmart.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,6 +35,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
     private final EmailNotificationService emailNotificationService;
+    private final InAppNotificationService notificationService;
     private volatile GoogleIdTokenVerifier googleIdTokenVerifier;
 
     @Value("${google.client-id:}")
@@ -47,6 +49,20 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        JwtTokenProvider tokenProvider,
                        EmailNotificationService emailNotificationService) {
+        this(userRepository, candidateRepository, recruiterRepository, companyRepository,
+                emailVerificationRepository, passwordEncoder, tokenProvider, emailNotificationService, null);
+    }
+
+    @Autowired
+    public AuthService(UserRepository userRepository,
+                       CandidateRepository candidateRepository,
+                       RecruiterRepository recruiterRepository,
+                       CompanyRepository companyRepository,
+                       EmailVerificationRepository emailVerificationRepository,
+                       PasswordEncoder passwordEncoder,
+                       JwtTokenProvider tokenProvider,
+                       EmailNotificationService emailNotificationService,
+                       InAppNotificationService notificationService) {
         this.userRepository = userRepository;
         this.candidateRepository = candidateRepository;
         this.recruiterRepository = recruiterRepository;
@@ -55,6 +71,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.tokenProvider = tokenProvider;
         this.emailNotificationService = emailNotificationService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -291,6 +308,12 @@ public class AuthService {
             }
 
             sendWelcomeEmailBestEffort(newUser);
+            if (notificationService != null) {
+                notificationService.createForRole("ADMIN", "USER_REGISTERED",
+                        "New Google user registered",
+                        newUser.getFullName() + " (" + newUser.getEmail() + ") joined via Google.",
+                        "/admin-users");
+            }
 
             return buildAuthResponse(newUser);
         } catch (IllegalArgumentException e) {
@@ -368,6 +391,12 @@ public class AuthService {
                             userRepository.save(u);
                             if ("REGISTRATION".equalsIgnoreCase(request.getPurpose())) {
                                 emailNotificationService.sendWelcomeEmail(u.getEmail(), u.getFullName(), u.getRole());
+                                if (notificationService != null) {
+                                    notificationService.createForRole("ADMIN", "USER_REGISTERED",
+                                            "New verified user",
+                                            u.getFullName() + " (" + u.getEmail() + ") completed registration.",
+                                            "/admin-users");
+                                }
                             }
                         });
                         return true;
@@ -391,15 +420,22 @@ public class AuthService {
         User user = userRepository.findByEmail(request.getEmail().toLowerCase().trim())
                 .orElseThrow(() -> new IllegalArgumentException("No account found with this email."));
 
+        String inputCode = request.getOtpCode() != null ? request.getOtpCode().trim() : "";
         boolean otpValid = emailVerificationRepository
                 .findTopByEmailAndPurposeAndIsUsedFalseAndExpiresAtAfterOrderByCreatedAtDesc(
                         request.getEmail().toLowerCase().trim(), "PASSWORD_RESET", LocalDateTime.now())
                 .map(v -> {
-                    if (v.getOtpCode().equals(request.getOtpCode())) {
+                    v.setAttemptsCount(v.getAttemptsCount() + 1);
+                    if (v.getAttemptsCount() > 5) {
+                        emailVerificationRepository.save(v);
+                        return false;
+                    }
+                    if (v.getOtpCode().equals(inputCode)) {
                         v.setIsUsed(true);
                         emailVerificationRepository.save(v);
                         return true;
                     }
+                    emailVerificationRepository.save(v);
                     return false;
                 }).orElse(false);
 
@@ -475,12 +511,24 @@ public class AuthService {
         } else if ("RECRUITER".equals(newRole)) {
             String cName = (request.getCompanyName() != null && !request.getCompanyName().isBlank())
                     ? request.getCompanyName().trim() : "Hiring Organization";
-            final Company savedCompany = companyRepository.findByName(cName).orElseGet(() -> {
+            boolean[] createdNewCompany = { false };
+            Company company = companyRepository.findByName(cName).orElseGet(() -> {
+                createdNewCompany[0] = true;
                 Company nc = new Company();
                 nc.setName(cName);
-                nc.setIndustry("Technology & Software");
+                nc.setIndustry(hasText(request.getIndustry()) ? request.getIndustry().trim() : "Technology & Software");
                 return companyRepository.save(nc);
             });
+            boolean canEditCompany = createdNewCompany[0] || recruiterRepository.findByCompanyId(company.getId()).size() <= 1;
+            if (canEditCompany) {
+                if (hasText(request.getCompanyWebsite())) company.setWebsite(request.getCompanyWebsite().trim());
+                if (hasText(request.getCompanyLocation())) company.setLocation(request.getCompanyLocation().trim());
+                if (hasText(request.getIndustry())) company.setIndustry(request.getIndustry().trim());
+                if (hasText(request.getCompanyDescription())) company.setDescription(request.getCompanyDescription().trim());
+                if (hasText(request.getCompanyLogoUrl())) company.setLogoUrl(request.getCompanyLogoUrl().trim());
+                company = companyRepository.save(company);
+            }
+            final Company savedCompany = company;
             companyId = savedCompany.getId();
             companyName = savedCompany.getName();
 
@@ -491,6 +539,12 @@ public class AuthService {
                 return r;
             });
             recruiter.setCompany(savedCompany);
+            if (hasText(request.getDesignation())) recruiter.setTitle(request.getDesignation().trim());
+            if (hasText(request.getPhone())) {
+                validatePhoneNumber(request.getPhone());
+                recruiter.setPhone(request.getPhone().trim());
+            }
+            if (hasText(request.getCompanyEmail())) recruiter.setCompanyEmail(request.getCompanyEmail().trim().toLowerCase());
             recruiter = recruiterRepository.save(recruiter);
             recruiterId = recruiter.getId();
         }
@@ -505,14 +559,37 @@ public class AuthService {
     }
 
     private String generateAndSaveOtp(String email, String purpose) {
+        LocalDateTime now = LocalDateTime.now();
+        emailVerificationRepository.findTopByEmailAndPurposeOrderByCreatedAtDesc(email, purpose)
+                .ifPresent(latest -> {
+                    if (latest.getCreatedAt() != null && latest.getCreatedAt().isAfter(now.minusSeconds(60))) {
+                        throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                                "Please wait 60 seconds before requesting another verification code.");
+                    }
+                });
+        if (emailVerificationRepository.countByEmailAndPurposeAndCreatedAtAfter(email, purpose, now.minusMinutes(15)) >= 5) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many verification code requests. Please try again in 15 minutes.");
+        }
+        List<EmailVerification> activeOtps = emailVerificationRepository.findByEmailAndPurposeAndIsUsedFalse(email, purpose);
+        if (activeOtps != null && !activeOtps.isEmpty()) {
+            activeOtps.forEach(existing -> existing.setIsUsed(true));
+            emailVerificationRepository.saveAll(activeOtps);
+        }
+
         String otp = String.valueOf(100000 + SECURE_RANDOM.nextInt(900000));
         EmailVerification verification = new EmailVerification();
         verification.setEmail(email);
         verification.setOtpCode(otp);
         verification.setPurpose(purpose);
-        verification.setExpiresAt(LocalDateTime.now().plusMinutes(15));
+        verification.setCreatedAt(now);
+        verification.setExpiresAt(now.plusMinutes(15));
         emailVerificationRepository.save(verification);
         return otp;
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     public static void validatePhoneNumber(String rawPhone) {

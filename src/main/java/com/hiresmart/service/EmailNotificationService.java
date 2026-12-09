@@ -36,15 +36,6 @@ public class EmailNotificationService {
     @Value("${resend.from-email:${RESEND_FROM_EMAIL:HireSmart AI <onboarding@resend.dev>}}")
     private String resendFromEmail = "HireSmart AI <onboarding@resend.dev>";
 
-    @Value("${brevo.sender-email:}")
-    private String senderEmail;
-
-    @Value("${brevo.sender-name:HireSmart AI}")
-    private String senderName;
-
-    @Value("${brevo.api-key:${BREVO_API_KEY:}}")
-    private String brevoApiKey;
-
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
 
@@ -292,11 +283,7 @@ public class EmailNotificationService {
     }
 
     private void sendEmailDirect(String toEmail, String subject, String body, String htmlContent) {
-        if (resendApiKey != null && !resendApiKey.isBlank()) {
-            sendViaResend(toEmail, subject, body, htmlContent);
-            return;
-        }
-        sendViaBrevo(toEmail, subject, body, htmlContent);
+        sendViaResend(toEmail, subject, body, htmlContent);
     }
 
     @Async
@@ -332,6 +319,13 @@ public class EmailNotificationService {
         sendNoticeEmail(toEmail, "New application received - " + jobTitle,
                 "Hello " + name + ",\n\n" + candidate + " applied for \"" + jobTitle
                         + "\". Sign in to review the candidate and resume.\n\nHireSmart AI");
+    }
+
+    @Async
+    public void sendCommunityInteractionNotification(String toEmail, String recipientName, String title, String message) {
+        String greetingName = (recipientName != null && !recipientName.isBlank()) ? recipientName.trim() : "Member";
+        sendNoticeEmail(toEmail, title,
+                "Hello " + greetingName + ",\n\n" + message + "\n\nOpen HireSmart AI Community: " + frontendUrl + "\n\nHireSmart AI");
     }
 
     private void sendNoticeEmail(String toEmail, String subject, String textContent) {
@@ -520,6 +514,10 @@ public class EmailNotificationService {
     }
 
     private void sendViaResend(String toEmail, String subject, String textContent, String htmlContent) {
+        if (resendApiKey == null || resendApiKey.isBlank()) {
+            logger.error("Email delivery is unavailable because RESEND_API_KEY is not configured.");
+            throw emailUnavailable();
+        }
         String from = (resendFromEmail != null && !resendFromEmail.isBlank())
                 ? resendFromEmail.trim()
                 : "HireSmart AI <onboarding@resend.dev>";
@@ -544,10 +542,6 @@ public class EmailNotificationService {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 logger.error("Resend rejected an email request with HTTP {}: {}", response.statusCode(), response.body());
-                if (brevoApiKey != null && !brevoApiKey.isBlank() && senderEmail != null && !senderEmail.isBlank()) {
-                    sendViaBrevo(toEmail, subject, textContent, htmlContent);
-                    return;
-                }
                 throw emailUnavailable();
             }
         } catch (InterruptedException e) {
@@ -558,51 +552,6 @@ public class EmailNotificationService {
             throw e;
         } catch (Exception e) {
             logger.error("Resend email delivery failed.", e);
-            throw emailUnavailable();
-        }
-    }
-
-    private void sendViaBrevo(String toEmail, String subject, String textContent, String htmlContent) {
-        if (brevoApiKey == null || brevoApiKey.isBlank()) {
-            logger.error("Email delivery is unavailable because BREVO_API_KEY is not configured.");
-            throw emailUnavailable();
-        }
-        if (senderEmail == null || senderEmail.isBlank()) {
-            logger.error("Email delivery is unavailable because BREVO_SENDER_EMAIL is not configured.");
-            throw emailUnavailable();
-        }
-
-        try {
-            Map<String, Object> payload = Map.of(
-                    "sender", Map.of("name", senderName, "email", senderEmail.trim()),
-                    "to", List.of(Map.of("email", toEmail)),
-                    "subject", subject,
-                    "textContent", textContent,
-                    "htmlContent", htmlContent);
-
-            String jsonPayload = objectMapper.writeValueAsString(payload);
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://api.brevo.com/v3/smtp/email"))
-                    .timeout(Duration.ofSeconds(15))
-                    .header("api-key", brevoApiKey.trim())
-                    .header("Content-Type", "application/json")
-                    .header("Accept", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, StandardCharsets.UTF_8))
-                    .build();
-
-            HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                logger.error("Brevo rejected an email request with HTTP {}.", response.statusCode());
-                throw emailUnavailable();
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            logger.error("Brevo email delivery was interrupted.", e);
-            throw emailUnavailable();
-        } catch (ResponseStatusException e) {
-            throw e;
-        } catch (Exception e) {
-            logger.error("Brevo email delivery failed.", e);
             throw emailUnavailable();
         }
     }

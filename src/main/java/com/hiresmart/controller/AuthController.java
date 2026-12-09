@@ -98,6 +98,7 @@ public class AuthController {
     }
 
     @PostMapping("/choose-role")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> chooseRole(@Valid @RequestBody AuthDtos.RoleSelectionRequest request,
                                         Authentication authentication) {
         try {

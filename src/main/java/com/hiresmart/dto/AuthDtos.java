@@ -208,6 +208,14 @@ public class AuthDtos {
         @NotBlank
         private String role;
         private String companyName;
+        private String designation;
+        private String phone;
+        private String companyEmail;
+        private String companyWebsite;
+        private String companyLocation;
+        private String industry;
+        private String companyDescription;
+        private String companyLogoUrl;
         private String degree;
         private String college;
         private Integer graduationYear;
@@ -217,6 +225,22 @@ public class AuthDtos {
         public void setRole(String role) { this.role = role; }
         public String getCompanyName() { return companyName; }
         public void setCompanyName(String companyName) { this.companyName = companyName; }
+        public String getDesignation() { return designation; }
+        public void setDesignation(String designation) { this.designation = designation; }
+        public String getPhone() { return phone; }
+        public void setPhone(String phone) { this.phone = phone; }
+        public String getCompanyEmail() { return companyEmail; }
+        public void setCompanyEmail(String companyEmail) { this.companyEmail = companyEmail; }
+        public String getCompanyWebsite() { return companyWebsite; }
+        public void setCompanyWebsite(String companyWebsite) { this.companyWebsite = companyWebsite; }
+        public String getCompanyLocation() { return companyLocation; }
+        public void setCompanyLocation(String companyLocation) { this.companyLocation = companyLocation; }
+        public String getIndustry() { return industry; }
+        public void setIndustry(String industry) { this.industry = industry; }
+        public String getCompanyDescription() { return companyDescription; }
+        public void setCompanyDescription(String companyDescription) { this.companyDescription = companyDescription; }
+        public String getCompanyLogoUrl() { return companyLogoUrl; }
+        public void setCompanyLogoUrl(String companyLogoUrl) { this.companyLogoUrl = companyLogoUrl; }
         public String getDegree() { return degree; }
         public void setDegree(String degree) { this.degree = degree; }
         public String getCollege() { return college; }

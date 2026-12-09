@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class EmailNotificationServiceTest {
     @Test
-    void reportsServiceUnavailableWhenBrevoApiKeyIsMissing() {
+    void reportsServiceUnavailableWhenResendApiKeyIsMissing() {
         EmailNotificationService service = new EmailNotificationService(new ObjectMapper());
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
@@ -21,9 +21,9 @@ class EmailNotificationServiceTest {
     }
 
     @Test
-    void reportsServiceUnavailableWhenBrevoSenderIsMissing() {
+    void reportsServiceUnavailableWhenResendApiKeyIsBlank() {
         EmailNotificationService service = new EmailNotificationService(new ObjectMapper());
-        ReflectionTestUtils.setField(service, "brevoApiKey", "test-key");
+        ReflectionTestUtils.setField(service, "resendApiKey", "   ");
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.sendRegistrationOtp("candidate@example.invalid", "Candidate", "123456"));
