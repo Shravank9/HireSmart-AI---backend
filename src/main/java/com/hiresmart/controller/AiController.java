@@ -10,6 +10,10 @@ import com.hiresmart.repository.ResumeRepository;
 import com.hiresmart.service.AiInterviewService;
 import com.hiresmart.service.AiJobMatchingService;
 import com.hiresmart.service.AiResumeAnalysisService;
+import io.jsonwebtoken.Claims;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -42,28 +46,38 @@ public class AiController {
     }
 
     @PostMapping("/analyze-resume")
-    public ResponseEntity<AiDtos.ResumeAnalysisDto> analyzeResume(@RequestBody Map<String, Object> payload) {
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public ResponseEntity<AiDtos.ResumeAnalysisDto> analyzeResume(@RequestBody Map<String, Object> payload,
+                                                                  Authentication authentication) {
         String text = (String) payload.get("text");
         if (text == null && payload.containsKey("resumeId")) {
             Long resumeId = Long.valueOf(payload.get("resumeId").toString());
             Resume resume = resumeRepository.findById(resumeId)
                     .orElseThrow(() -> new IllegalArgumentException("Resume not found"));
+            if (!resume.getCandidate().getUser().getId().equals(getUserId(authentication))) {
+                throw new AccessDeniedException("You can only analyze your own resume.");
+            }
             text = resume.getExtractedText();
         }
         return ResponseEntity.ok(aiResumeAnalysisService.analyzeResumeText(text != null ? text : ""));
     }
 
     @PostMapping("/match-job")
-    public ResponseEntity<AiDtos.JobMatchDto> matchJob(@RequestBody Map<String, Long> payload) {
-        Long candidateId = payload.get("candidateId");
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public ResponseEntity<AiDtos.JobMatchDto> matchJob(@RequestBody Map<String, Long> payload,
+                                                        Authentication authentication) {
+        Candidate candidate = candidateRepository.findByUserId(getUserId(authentication))
+                .orElseThrow(() -> new IllegalStateException("Candidate profile not found."));
+        Long requestedCandidateId = payload.get("candidateId");
+        if (requestedCandidateId != null && !requestedCandidateId.equals(candidate.getId())) {
+            throw new AccessDeniedException("You can only match jobs against your own profile.");
+        }
         Long jobId = payload.get("jobId");
 
-        Candidate candidate = candidateRepository.findById(candidateId)
-                .orElseThrow(() -> new IllegalArgumentException("Candidate not found"));
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new IllegalArgumentException("Job not found"));
 
-        List<Resume> resumes = resumeRepository.findByCandidateIdOrderByUploadTimestampDesc(candidateId);
+        List<Resume> resumes = resumeRepository.findByCandidateIdOrderByUploadTimestampDesc(candidate.getId());
         if (resumes.isEmpty()) {
             throw new IllegalStateException("Candidate has not uploaded a resume yet.");
         }
@@ -72,6 +86,7 @@ public class AiController {
     }
 
     @PostMapping("/generate-interview-questions")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<AiDtos.QuestionItem>> generateInterviewQuestions(@RequestBody Map<String, Object> payload) {
         Long jobId = Long.valueOf(payload.get("jobId").toString());
         String difficulty = payload.getOrDefault("difficulty", "MEDIUM").toString();
@@ -83,10 +98,15 @@ public class AiController {
     }
 
     @PostMapping("/improve-resume")
-    public ResponseEntity<?> improveResume(@RequestBody Map<String, Long> payload) {
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public ResponseEntity<?> improveResume(@RequestBody Map<String, Long> payload,
+                                           Authentication authentication) {
         Long resumeId = payload.get("resumeId");
         Resume resume = resumeRepository.findById(resumeId)
                 .orElseThrow(() -> new IllegalArgumentException("Resume not found"));
+        if (!resume.getCandidate().getUser().getId().equals(getUserId(authentication))) {
+            throw new AccessDeniedException("You can only improve your own resume.");
+        }
 
         AiDtos.ResumeAnalysisDto analysis = aiResumeAnalysisService.analyzeResumeText(resume.getExtractedText());
 
@@ -106,8 +126,14 @@ public class AiController {
     }
 
     @PostMapping("/evaluate-interview")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<AiDtos.InterviewEvaluationDto> evaluateInterview(@RequestBody Map<String, String> payload) {
         String transcript = payload.getOrDefault("transcript", "");
         return ResponseEntity.ok(aiInterviewService.evaluateInterviewResponses(transcript));
+    }
+
+    private Long getUserId(Authentication authentication) {
+        Claims claims = (Claims) authentication.getDetails();
+        return claims.get("userId", Long.class);
     }
 }

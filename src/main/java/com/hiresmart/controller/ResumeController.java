@@ -7,6 +7,7 @@ import com.hiresmart.entity.Candidate;
 import com.hiresmart.entity.Resume;
 import com.hiresmart.entity.ResumeAnalysis;
 import com.hiresmart.repository.CandidateRepository;
+import com.hiresmart.repository.ApplicationRepository;
 import com.hiresmart.repository.ResumeAnalysisRepository;
 import com.hiresmart.repository.ResumeRepository;
 import com.hiresmart.service.AiResumeAnalysisService;
@@ -14,13 +15,20 @@ import com.hiresmart.service.PdfExtractionService;
 import com.hiresmart.service.ResumeExtractionService;
 import com.hiresmart.service.ResumeStorageService;
 import io.jsonwebtoken.Claims;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ContentDisposition;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,6 +43,7 @@ public class ResumeController {
     private final ResumeRepository resumeRepository;
     private final ResumeAnalysisRepository resumeAnalysisRepository;
     private final CandidateRepository candidateRepository;
+    private final ApplicationRepository applicationRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public ResumeController(ResumeStorageService resumeStorageService,
@@ -43,7 +52,8 @@ public class ResumeController {
                             AiResumeAnalysisService aiResumeAnalysisService,
                             ResumeRepository resumeRepository,
                             ResumeAnalysisRepository resumeAnalysisRepository,
-                            CandidateRepository candidateRepository) {
+                            CandidateRepository candidateRepository,
+                            ApplicationRepository applicationRepository) {
         this.resumeStorageService = resumeStorageService;
         this.pdfExtractionService = pdfExtractionService;
         this.resumeExtractionService = resumeExtractionService;
@@ -51,6 +61,7 @@ public class ResumeController {
         this.resumeRepository = resumeRepository;
         this.resumeAnalysisRepository = resumeAnalysisRepository;
         this.candidateRepository = candidateRepository;
+        this.applicationRepository = applicationRepository;
     }
 
     /**
@@ -119,8 +130,7 @@ public class ResumeController {
                 "message", "Resume uploaded & analyzed successfully!",
                 "resumeId", resume.getId(),
                 "originalFilename", resume.getOriginalFilename(),
-                "storageKey", resume.getStorageKey(),
-                "storageUrl", resume.getStorageUrl(),
+                "storageUrl", "/api/resumes/" + resume.getId() + "/download",
                 "extractedSkillsCount", dynamicSkills.size(),
                 "analysis", analysisDto
         ));
@@ -128,56 +138,68 @@ public class ResumeController {
 
     @GetMapping("/my")
     @PreAuthorize("hasRole('CANDIDATE')")
-    public ResponseEntity<List<Resume>> getMyResumes(Authentication authentication) {
+    public ResponseEntity<List<Map<String, Object>>> getMyResumes(Authentication authentication) {
         Claims claims = (Claims) authentication.getDetails();
         Long userId = claims.get("userId", Long.class);
         Candidate candidate = candidateRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalStateException("Candidate profile not found."));
 
-        return ResponseEntity.ok(resumeRepository.findByCandidateIdOrderByUploadTimestampDesc(candidate.getId()));
+        List<Map<String, Object>> resumes = new ArrayList<>();
+        for (Resume resume : resumeRepository.findByCandidateIdOrderByUploadTimestampDesc(candidate.getId())) {
+            resumes.add(toResumeResponse(resume));
+        }
+        return ResponseEntity.ok(resumes);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getResumeById(@PathVariable Long id) {
-        Resume resume = resumeRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Resume not found."));
-        return ResponseEntity.ok(resume);
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> getResumeById(@PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(toResumeResponse(loadAuthorizedResume(id, authentication)));
     }
 
-    @GetMapping("/download/{filename:.+}")
-    public ResponseEntity<?> downloadResume(@PathVariable String filename) {
-        try {
-            // Check TiDB Cloud database first
-            List<Resume> matches = resumeRepository.findAll().stream()
-                    .filter(r -> r.getOriginalFilename() != null && r.getOriginalFilename().equalsIgnoreCase(filename))
-                    .toList();
-            if (!matches.isEmpty()) {
-                String url = matches.get(0).getStorageUrl();
-                if (url != null && url.startsWith("data:")) {
-                    int commaIdx = url.indexOf(",");
-                    byte[] bytes = java.util.Base64.getDecoder().decode(url.substring(commaIdx + 1));
-                    return ResponseEntity.ok()
-                            .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
-                            .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
-                            .body(bytes);
-                } else if (url != null && url.startsWith("http")) {
-                    return ResponseEntity.status(org.springframework.http.HttpStatus.FOUND)
-                            .header(org.springframework.http.HttpHeaders.LOCATION, url)
-                            .build();
-                }
-            }
+    @GetMapping("/{id}/download")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> downloadResume(@PathVariable Long id, Authentication authentication) {
+        Resume resume = loadAuthorizedResume(id, authentication);
+        byte[] content = resumeStorageService.downloadResume(resume);
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(resume.getOriginalFilename(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(content);
+    }
 
-            java.nio.file.Path filePath = java.nio.file.Paths.get("uploads", "resumes").resolve(filename).normalize();
-            if (java.nio.file.Files.exists(filePath)) {
-                org.springframework.core.io.Resource resource = new org.springframework.core.io.UrlResource(filePath.toUri());
-                return ResponseEntity.ok()
-                        .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
-                        .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
-                        .body(resource);
-            }
-            return ResponseEntity.notFound().build();
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+    private Resume loadAuthorizedResume(Long resumeId, Authentication authentication) {
+        Resume resume = resumeRepository.findById(resumeId)
+                .orElseThrow(() -> new IllegalArgumentException("Resume not found."));
+        Claims claims = (Claims) authentication.getDetails();
+        Long userId = claims.get("userId", Long.class);
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        boolean isCandidateOwner = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_CANDIDATE".equals(authority.getAuthority()))
+                && resume.getCandidate().getUser().getId().equals(userId);
+        boolean isRecruiterOnApplicantJob = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_RECRUITER".equals(authority.getAuthority()))
+                && applicationRepository.existsByResumeIdAndRecruiterUserId(resumeId, userId);
+        if (!isAdmin && !isCandidateOwner && !isRecruiterOnApplicantJob) {
+            throw new AccessDeniedException("You are not allowed to view this resume.");
         }
+        return resume;
+    }
+
+    private Map<String, Object> toResumeResponse(Resume resume) {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("id", resume.getId());
+        response.put("candidateId", resume.getCandidate().getId());
+        response.put("originalFilename", resume.getOriginalFilename());
+        response.put("storageUrl", "/api/resumes/" + resume.getId() + "/download");
+        response.put("fileSize", resume.getFileSize());
+        response.put("contentType", resume.getContentType());
+        response.put("extractedText", resume.getExtractedText());
+        response.put("uploadTimestamp", resume.getUploadTimestamp());
+        return response;
     }
 }

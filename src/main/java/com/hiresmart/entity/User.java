@@ -22,6 +22,9 @@ public class User {
     @Column(nullable = false, length = 50)
     private String role; // ADMIN, RECRUITER, CANDIDATE
 
+    @Column(name = "google_subject", unique = true, length = 255)
+    private String googleSubject;
+
     @Column(name = "is_verified")
     private Boolean isVerified = false;
 
@@ -49,6 +52,8 @@ public class User {
     public void setFullName(String fullName) { this.fullName = fullName; }
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
+    public String getGoogleSubject() { return googleSubject; }
+    public void setGoogleSubject(String googleSubject) { this.googleSubject = googleSubject; }
     public Boolean getIsVerified() { return isVerified; }
     public void setIsVerified(Boolean isVerified) { this.isVerified = isVerified; }
     public String getStatus() { return status; }

@@ -4,9 +4,12 @@ import com.hiresmart.dto.AuthDtos;
 import com.hiresmart.service.AuthService;
 import com.hiresmart.service.EmailNotificationService;
 import com.hiresmart.util.DeviceParserUtil;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -27,8 +30,7 @@ public class AuthController {
         if (authResponse == null || authResponse.getEmail() == null) return;
         try {
             String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "";
-            String xff = httpRequest != null ? httpRequest.getHeader("X-Forwarded-For") : null;
-            String ip = (xff != null && !xff.isBlank()) ? xff.split(",")[0].trim() : (httpRequest != null ? httpRequest.getRemoteAddr() : "157.48.214.88");
+            String ip = httpRequest != null ? httpRequest.getRemoteAddr() : "Unknown";
             DeviceParserUtil.DeviceInfo deviceInfo = DeviceParserUtil.parseUserAgent(userAgent, clientDeviceModel);
             emailNotificationService.sendLoginSecurityAlert(
                 authResponse.getEmail(),
@@ -96,9 +98,12 @@ public class AuthController {
     }
 
     @PostMapping("/choose-role")
-    public ResponseEntity<?> chooseRole(@Valid @RequestBody AuthDtos.RoleSelectionRequest request) {
+    public ResponseEntity<?> chooseRole(@Valid @RequestBody AuthDtos.RoleSelectionRequest request,
+                                        Authentication authentication) {
         try {
-            return ResponseEntity.ok(authService.updateRole(request));
+            Claims claims = (Claims) authentication.getDetails();
+            Long userId = claims.get("userId", Long.class);
+            return ResponseEntity.ok(authService.updateRole(request, userId));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -144,17 +149,16 @@ public class AuthController {
     }
 
     @PostMapping("/notify-login")
-    public ResponseEntity<?> notifyLogin(@RequestBody AuthDtos.NotifyLoginRequest request, HttpServletRequest httpRequest) {
-        if (request == null || request.getEmail() == null || request.getEmail().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
-        }
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> notifyLogin(@RequestBody AuthDtos.NotifyLoginRequest request,
+                                         Authentication authentication,
+                                         HttpServletRequest httpRequest) {
         try {
             String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "";
-            String xff = httpRequest != null ? httpRequest.getHeader("X-Forwarded-For") : null;
-            String ip = (xff != null && !xff.isBlank()) ? xff.split(",")[0].trim() : (httpRequest != null ? httpRequest.getRemoteAddr() : "127.0.0.1");
+            String ip = httpRequest != null ? httpRequest.getRemoteAddr() : "";
             DeviceParserUtil.DeviceInfo deviceInfo = DeviceParserUtil.parseUserAgent(userAgent, request.getDeviceModel());
             emailNotificationService.sendLoginSecurityAlert(
-                request.getEmail(),
+                authentication.getName(),
                 request.getFullName(),
                 deviceInfo.getDeviceModel(),
                 deviceInfo.getOs(),
@@ -168,17 +172,16 @@ public class AuthController {
     }
 
     @PostMapping("/profile-updated")
-    public ResponseEntity<?> profileUpdated(@RequestBody AuthDtos.ProfileUpdatedNotificationRequest request, HttpServletRequest httpRequest) {
-        if (request == null || request.getEmail() == null || request.getEmail().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
-        }
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> profileUpdated(@RequestBody AuthDtos.ProfileUpdatedNotificationRequest request,
+                                             Authentication authentication,
+                                             HttpServletRequest httpRequest) {
         try {
             String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "";
-            String xff = httpRequest != null ? httpRequest.getHeader("X-Forwarded-For") : null;
-            String ip = (xff != null && !xff.isBlank()) ? xff.split(",")[0].trim() : (httpRequest != null ? httpRequest.getRemoteAddr() : "127.0.0.1");
+            String ip = httpRequest != null ? httpRequest.getRemoteAddr() : "";
             DeviceParserUtil.DeviceInfo deviceInfo = DeviceParserUtil.parseUserAgent(userAgent, request.getDeviceModel());
             emailNotificationService.sendProfileUpdatedAlert(
-                request.getEmail(),
+                authentication.getName(),
                 request.getFullName(),
                 request.getUpdatedFields(),
                 deviceInfo.getDeviceModel(),

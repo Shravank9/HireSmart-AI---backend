@@ -18,18 +18,12 @@ public class JobService {
 
     private final JobRepository jobRepository;
     private final RecruiterRepository recruiterRepository;
-    private final CompanyRepository companyRepository;
-    private final UserRepository userRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public JobService(JobRepository jobRepository,
-                      RecruiterRepository recruiterRepository,
-                      CompanyRepository companyRepository,
-                      UserRepository userRepository) {
+                      RecruiterRepository recruiterRepository) {
         this.jobRepository = jobRepository;
         this.recruiterRepository = recruiterRepository;
-        this.companyRepository = companyRepository;
-        this.userRepository = userRepository;
     }
 
     public List<JobDtos.JobResponse> getAllJobs(String search) {
@@ -45,32 +39,19 @@ public class JobService {
     public JobDtos.JobResponse getJobById(Long id) {
         Job job = jobRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Job not found with id: " + id));
+        if (!"ACTIVE".equals(job.getStatus()) || !"APPROVED".equals(job.getApprovalStatus())) {
+            throw new IllegalArgumentException("Job not found with id: " + id);
+        }
         return mapToDto(job);
     }
 
     @Transactional
     public JobDtos.JobResponse createJob(JobDtos.JobCreateRequest request, Long userId) {
-        String companyName = (request.getCompanyName() != null && !request.getCompanyName().isBlank())
-                ? request.getCompanyName().trim() : "Hiring Company";
-
-        Company company = companyRepository.findByName(companyName).orElseGet(() -> {
-            Company c = new Company();
-            c.setName(companyName);
-            c.setIndustry("Technology & Software");
-            return companyRepository.save(c);
-        });
-
-        Recruiter recruiter = recruiterRepository.findByUserId(userId).orElseGet(() -> {
-            User user = userRepository.findById(userId).orElse(null);
-            Recruiter r = new Recruiter();
-            r.setUser(user);
-            r.setCompany(company);
-            return recruiterRepository.save(r);
-        });
-
-        if (recruiter.getCompany() == null || !company.getName().equalsIgnoreCase(recruiter.getCompany().getName())) {
-            recruiter.setCompany(company);
-            recruiter = recruiterRepository.save(recruiter);
+        Recruiter recruiter = recruiterRepository.findByUserId(userId)
+                .orElseThrow(() -> new IllegalStateException("Recruiter profile not found."));
+        Company company = recruiter.getCompany();
+        if (company == null) {
+            throw new IllegalStateException("Recruiter profile is not linked to a company.");
         }
 
         Job job = new Job();
@@ -107,17 +88,13 @@ public class JobService {
     }
 
     public List<JobDtos.JobResponse> getJobsByCompany(Long companyId) {
-        return jobRepository.findByCompanyId(companyId).stream()
+        return jobRepository.findByCompanyIdAndStatusAndApprovalStatus(companyId, "ACTIVE", "APPROVED").stream()
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
     public List<JobDtos.JobResponse> getJobsForRecruiter(Long userId) {
-        Recruiter recruiter = recruiterRepository.findByUserId(userId).orElse(null);
-        if (recruiter != null && recruiter.getCompany() != null) {
-            return getJobsByCompany(recruiter.getCompany().getId());
-        }
-        return jobRepository.findAll().stream()
+        return jobRepository.findByRecruiterUserId(userId).stream()
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }

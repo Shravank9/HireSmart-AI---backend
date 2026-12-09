@@ -1,18 +1,25 @@
 package com.hiresmart.service;
 
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
+import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
+import com.google.api.client.json.jackson2.JacksonFactory;
 import com.hiresmart.config.JwtTokenProvider;
 import com.hiresmart.dto.AuthDtos;
 import com.hiresmart.entity.*;
 import com.hiresmart.repository.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.Random;
+import java.security.SecureRandom;
+import java.util.List;
 
 @Service
 public class AuthService {
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
     private final CandidateRepository candidateRepository;
@@ -22,6 +29,10 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
     private final EmailNotificationService emailNotificationService;
+    private volatile GoogleIdTokenVerifier googleIdTokenVerifier;
+
+    @Value("${google.client-id:}")
+    private String googleClientId;
 
     public AuthService(UserRepository userRepository,
                        CandidateRepository candidateRepository,
@@ -43,6 +54,10 @@ public class AuthService {
 
     @Transactional
     public AuthDtos.AuthResponse register(AuthDtos.RegisterRequest request) {
+        String role = request.getRole() != null ? request.getRole().trim().toUpperCase() : "";
+        if (!"CANDIDATE".equals(role) && !"RECRUITER".equals(role)) {
+            throw new IllegalArgumentException("Role must be CANDIDATE or RECRUITER.");
+        }
         if (request.getEmail() == null || request.getEmail().isBlank()) {
             throw new IllegalArgumentException("Email address is required.");
         }
@@ -63,8 +78,8 @@ public class AuthService {
         user.setEmail(request.getEmail().toLowerCase().trim());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setFullName(request.getFullName());
-        user.setRole(request.getRole().toUpperCase());
-        user.setIsVerified(true);
+        user.setRole(role);
+        user.setIsVerified(false);
         user.setStatus("ACTIVE");
         user = userRepository.save(user);
 
@@ -73,7 +88,7 @@ public class AuthService {
         Long companyId = null;
         String companyName = null;
 
-        if ("CANDIDATE".equalsIgnoreCase(request.getRole())) {
+        if ("CANDIDATE".equals(role)) {
             Candidate candidate = new Candidate();
             candidate.setUser(user);
             candidate.setTitle("Software Candidate");
@@ -88,7 +103,7 @@ public class AuthService {
             }
             candidate = candidateRepository.save(candidate);
             candidateId = candidate.getId();
-        } else if ("RECRUITER".equalsIgnoreCase(request.getRole())) {
+        } else if ("RECRUITER".equals(role)) {
             String compName = request.getCompanyName() != null ? request.getCompanyName() : "Tech Solutions Inc";
             Company company = companyRepository.findByName(compName)
                     .orElseGet(() -> {
@@ -113,8 +128,7 @@ public class AuthService {
         String otp = generateAndSaveOtp(user.getEmail(), "REGISTRATION");
         emailNotificationService.sendRegistrationOtp(user.getEmail(), user.getFullName(), otp);
 
-        String token = tokenProvider.generateToken(user.getEmail(), user.getId(), user.getRole(), user.getFullName());
-        AuthDtos.AuthResponse response = new AuthDtos.AuthResponse(token, user.getId(), user.getEmail(), user.getFullName(), user.getRole());
+        AuthDtos.AuthResponse response = new AuthDtos.AuthResponse(null, user.getId(), user.getEmail(), user.getFullName(), user.getRole());
         response.setCandidateId(candidateId);
         response.setRecruiterId(recruiterId);
         response.setCompanyId(companyId);
@@ -126,25 +140,13 @@ public class AuthService {
         User user = userRepository.findByEmail(request.getEmail().toLowerCase().trim())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid email or password."));
 
-        boolean isSuperAdminEmail = "hiresmartai22@gmail.com".equalsIgnoreCase(user.getEmail());
-        boolean passwordMatches = passwordEncoder.matches(request.getPassword(), user.getPasswordHash());
-
-        // Allow superadmin master login with configured password or 227R1a6622@ / Admin@123
-        if (!passwordMatches && isSuperAdminEmail) {
-            String p = request.getPassword() != null ? request.getPassword().trim() : "";
-            if ("227R1a6622@".equals(p) || "Admin@123".equals(p) || "Admin@1234".equals(p)) {
-                passwordMatches = true;
-                // Auto-sync password hash in DB to match
-                user.setPasswordHash(passwordEncoder.encode(p));
-                user.setRole("ADMIN");
-                userRepository.save(user);
-            }
-        }
-
-        if (!passwordMatches) {
+        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new IllegalArgumentException("Invalid email or password.");
         }
 
+        if (!Boolean.TRUE.equals(user.getIsVerified())) {
+            throw new IllegalArgumentException("Account is not verified. Complete email verification first.");
+        }
         if ("SUSPENDED".equals(user.getStatus())) {
             throw new IllegalArgumentException("Your account has been suspended. Contact admin.");
         }
@@ -158,6 +160,9 @@ public class AuthService {
         User user = userRepository.findByEmail(cleanEmail)
                 .orElseThrow(() -> new IllegalArgumentException("No account found with email: " + email + ". Please register first."));
 
+        if (!Boolean.TRUE.equals(user.getIsVerified())) {
+            throw new IllegalArgumentException("Verify your email address before requesting a login code.");
+        }
         if ("SUSPENDED".equals(user.getStatus())) {
             throw new IllegalArgumentException("Your account has been suspended. Contact admin.");
         }
@@ -174,6 +179,9 @@ public class AuthService {
         User user = userRepository.findByEmail(cleanEmail)
                 .orElseThrow(() -> new IllegalArgumentException("No account found with this email."));
 
+        if (!Boolean.TRUE.equals(user.getIsVerified())) {
+            throw new IllegalArgumentException("Verify your email address before requesting a login code.");
+        }
         if ("SUSPENDED".equals(user.getStatus())) {
             throw new IllegalArgumentException("Your account has been suspended. Contact admin.");
         }
@@ -200,40 +208,41 @@ public class AuthService {
             throw new IllegalArgumentException("Invalid or expired login code. Please request a new code.");
         }
 
-        user.setIsVerified(true);
-        userRepository.save(user);
-
         return buildAuthResponse(user);
     }
 
     @Transactional
     public AuthDtos.AuthResponse loginWithGoogle(AuthDtos.GoogleAuthRequest request) {
         try {
-            String credential = request.getCredential();
-            String[] parts = credential.split("\\.");
-            if (parts.length < 2) {
-                throw new IllegalArgumentException("Invalid Google authentication credential.");
+            if (googleClientId == null || googleClientId.isBlank()) {
+                throw new IllegalArgumentException("Google Sign-In is not configured.");
             }
-            byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[1]);
-            com.fasterxml.jackson.databind.JsonNode json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(decoded);
-
-            String googleEmail = json.has("email") ? json.get("email").asText().toLowerCase().trim() : null;
-            String name = json.has("name") ? json.get("name").asText().trim() : "Google User";
-            String picture = json.has("picture") ? json.get("picture").asText() : null;
-
-            if (googleEmail == null || googleEmail.isBlank()) {
-                throw new IllegalArgumentException("Google account did not provide a valid email address.");
+            GoogleIdToken idToken = getGoogleIdTokenVerifier().verify(request.getCredential());
+            if (idToken == null || !Boolean.TRUE.equals(idToken.getPayload().getEmailVerified())) {
+                throw new IllegalArgumentException("Invalid or unverified Google identity token.");
             }
+
+            GoogleIdToken.Payload payload = idToken.getPayload();
+            String googleEmail = payload.getEmail().toLowerCase().trim();
+            String googleSubject = payload.getSubject();
+            if (googleEmail.isBlank() || googleSubject == null || googleSubject.isBlank()) {
+                throw new IllegalArgumentException("Google identity token is missing required identity claims.");
+            }
+            String name = (String) payload.get("name");
+            String picture = (String) payload.get("picture");
+            if (name == null || name.isBlank()) name = "Google User";
 
             // Existing user login
-            User existing = userRepository.findByEmail(googleEmail).orElse(null);
+            User existing = userRepository.findByGoogleSubject(googleSubject)
+                    .orElseGet(() -> userRepository.findByEmail(googleEmail).orElse(null));
             if (existing != null) {
                 if ("SUSPENDED".equals(existing.getStatus())) {
                     throw new IllegalArgumentException("Your account has been suspended. Contact admin.");
                 }
-                if ("hiresmartai22@gmail.com".equals(googleEmail) && !"ADMIN".equals(existing.getRole())) {
-                    existing.setRole("ADMIN");
+                if (existing.getGoogleSubject() != null && !existing.getGoogleSubject().equals(googleSubject)) {
+                    throw new IllegalArgumentException("This email is already linked to a different Google account.");
                 }
+                existing.setGoogleSubject(googleSubject);
                 existing.setIsVerified(true);
                 if ((existing.getAvatarUrl() == null || existing.getAvatarUrl().isBlank()) && picture != null) {
                     existing.setAvatarUrl(picture);
@@ -243,19 +252,15 @@ public class AuthService {
             }
 
             // New user registration via Google
-            String targetRole = (request.getRole() != null && !request.getRole().isBlank()) 
-                    ? request.getRole().toUpperCase() : "CANDIDATE";
-            if ("hiresmartai22@gmail.com".equals(googleEmail)) {
-                targetRole = "ADMIN";
-            } else if (!"CANDIDATE".equals(targetRole) && !"RECRUITER".equals(targetRole)) {
-                targetRole = "CANDIDATE";
-            }
+            String requestedRole = request.getRole() != null ? request.getRole().trim().toUpperCase() : "";
+            String targetRole = "RECRUITER".equals(requestedRole) ? "RECRUITER" : "CANDIDATE";
 
             User newUser = new User();
             newUser.setEmail(googleEmail);
             newUser.setFullName(name);
             newUser.setPasswordHash(passwordEncoder.encode(java.util.UUID.randomUUID().toString()));
             newUser.setRole(targetRole);
+            newUser.setGoogleSubject(googleSubject);
             newUser.setIsVerified(true);
             newUser.setStatus("ACTIVE");
             if (picture != null) newUser.setAvatarUrl(picture);
@@ -286,8 +291,26 @@ public class AuthService {
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalArgumentException("Google Sign-In failed: " + e.getMessage());
+            throw new IllegalArgumentException("Google Sign-In failed. Verify the configured OAuth client and try again.");
         }
+    }
+
+    private GoogleIdTokenVerifier getGoogleIdTokenVerifier() throws Exception {
+        GoogleIdTokenVerifier verifier = googleIdTokenVerifier;
+        if (verifier == null) {
+            synchronized (this) {
+                verifier = googleIdTokenVerifier;
+                if (verifier == null) {
+                    verifier = new GoogleIdTokenVerifier.Builder(
+                            GoogleNetHttpTransport.newTrustedTransport(),
+                            JacksonFactory.getDefaultInstance())
+                            .setAudience(List.of(googleClientId.trim()))
+                            .build();
+                    googleIdTokenVerifier = verifier;
+                }
+            }
+        }
+        return verifier;
     }
 
     private AuthDtos.AuthResponse buildAuthResponse(User user) {
@@ -310,6 +333,9 @@ public class AuthService {
     }
 
     public boolean verifyOtp(AuthDtos.OtpVerifyRequest request) {
+        if (!"REGISTRATION".equalsIgnoreCase(request.getPurpose())) {
+            return false;
+        }
         String inputCode = request.getOtpCode() != null ? request.getOtpCode().trim() : "";
 
         return emailVerificationRepository.findTopByEmailAndPurposeAndIsUsedFalseAndExpiresAtAfterOrderByCreatedAtDesc(
@@ -375,7 +401,10 @@ public class AuthService {
     public void resendOtp(String email, String purpose) {
         String cleanEmail = email.toLowerCase().trim();
         User user = userRepository.findByEmail(cleanEmail).orElse(null);
-        String name = (user != null) ? user.getFullName() : null;
+        if (user == null) {
+            throw new IllegalArgumentException("No account found with this email.");
+        }
+        String name = user.getFullName();
 
         if ("PASSWORD_RESET".equals(purpose)) {
             if (user == null) {
@@ -383,20 +412,25 @@ public class AuthService {
             }
             String otp = generateAndSaveOtp(cleanEmail, purpose);
             emailNotificationService.sendPasswordResetOtp(cleanEmail, name, otp);
-        } else {
-            String otp = generateAndSaveOtp(cleanEmail, purpose != null ? purpose : "REGISTRATION");
+        } else if ("REGISTRATION".equalsIgnoreCase(purpose) && !Boolean.TRUE.equals(user.getIsVerified())) {
+            String otp = generateAndSaveOtp(cleanEmail, "REGISTRATION");
             emailNotificationService.sendRegistrationOtp(cleanEmail, name, otp);
+        } else {
+            throw new IllegalArgumentException("Unsupported or unavailable verification purpose.");
         }
     }
 
     @Transactional
-    public AuthDtos.AuthResponse updateRole(AuthDtos.RoleSelectionRequest request) {
-        User user = userRepository.findByEmail(request.getEmail().toLowerCase().trim())
-                .orElseThrow(() -> new IllegalArgumentException("No account found for email: " + request.getEmail()));
+    public AuthDtos.AuthResponse updateRole(AuthDtos.RoleSelectionRequest request, Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("No authenticated account found."));
 
-        String newRole = request.getRole() != null ? request.getRole().toUpperCase().trim() : "CANDIDATE";
+        String newRole = request.getRole() != null ? request.getRole().toUpperCase().trim() : "";
         if (!"CANDIDATE".equals(newRole) && !"RECRUITER".equals(newRole)) {
-            newRole = "CANDIDATE";
+            throw new IllegalArgumentException("Role must be CANDIDATE or RECRUITER.");
+        }
+        if ("ADMIN".equals(user.getRole())) {
+            throw new IllegalArgumentException("Administrator roles cannot be changed through onboarding.");
         }
 
         user.setRole(newRole);
@@ -457,8 +491,7 @@ public class AuthService {
     }
 
     private String generateAndSaveOtp(String email, String purpose) {
-        // Generate real 6-digit number between 100000 and 999999
-        String otp = String.valueOf(100000 + new Random().nextInt(900000));
+        String otp = String.valueOf(100000 + SECURE_RANDOM.nextInt(900000));
         EmailVerification verification = new EmailVerification();
         verification.setEmail(email);
         verification.setOtpCode(otp);

@@ -9,6 +9,7 @@ import com.hiresmart.entity.*;
 import com.hiresmart.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Collections;
 import java.util.List;
@@ -55,6 +56,12 @@ public class ApplicationService {
 
         Resume resume = resumeRepository.findById(resumeId)
                 .orElseThrow(() -> new IllegalArgumentException("Resume not found."));
+        if (!candidate.getId().equals(resume.getCandidate().getId())) {
+            throw new AccessDeniedException("You can only apply with your own resume.");
+        }
+        if (!"ACTIVE".equals(job.getStatus()) || !"APPROVED".equals(job.getApprovalStatus())) {
+            throw new IllegalArgumentException("This job is not accepting applications.");
+        }
 
         if (applicationRepository.findByJobIdAndCandidateId(jobId, candidate.getId()).isPresent()) {
             throw new IllegalStateException("You have already applied for this job.");
@@ -112,7 +119,14 @@ public class ApplicationService {
                 .collect(Collectors.toList());
     }
 
-    public List<ApplicationDtos.ApplicationResponse> getApplicationsForJob(Long jobId) {
+    public List<ApplicationDtos.ApplicationResponse> getApplicationsForJob(Long jobId, Long userId, boolean isAdmin) {
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new IllegalArgumentException("Job not found."));
+        if (!isAdmin && (job.getRecruiter() == null
+                || job.getRecruiter().getUser() == null
+                || !userId.equals(job.getRecruiter().getUser().getId()))) {
+            throw new AccessDeniedException("You can only view applicants for your own jobs.");
+        }
         return applicationRepository.findByJobId(jobId).stream()
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
@@ -128,9 +142,20 @@ public class ApplicationService {
     public ApplicationDtos.ApplicationResponse updateApplicationStatus(Long applicationId, ApplicationDtos.StatusUpdateRequest request, User recruiterUser) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found."));
+        if (!"ADMIN".equals(recruiterUser.getRole())
+                && (application.getJob().getRecruiter() == null
+                || application.getJob().getRecruiter().getUser() == null
+                || !recruiterUser.getId().equals(application.getJob().getRecruiter().getUser().getId()))) {
+            throw new AccessDeniedException("You can only update applications for your own jobs.");
+        }
 
         String oldStatus = application.getStatus();
-        application.setStatus(request.getStatus().toUpperCase());
+        String newStatus = request.getStatus() != null ? request.getStatus().trim().toUpperCase() : "";
+        if (!List.of("UNDER_REVIEW", "SHORTLISTED", "INTERVIEW_SCHEDULED", "INTERVIEWED", "SELECTED", "REJECTED")
+                .contains(newStatus)) {
+            throw new IllegalArgumentException("Unsupported application status.");
+        }
+        application.setStatus(newStatus);
         if (request.getRejectionReason() != null) {
             application.setRejectionReason(request.getRejectionReason());
         }
@@ -141,7 +166,7 @@ public class ApplicationService {
         ApplicationStatusHistory history = new ApplicationStatusHistory();
         history.setApplication(application);
         history.setPreviousStatus(oldStatus);
-        history.setNewStatus(request.getStatus().toUpperCase());
+        history.setNewStatus(newStatus);
         history.setChangedByUser(recruiterUser);
         history.setNotes(request.getNotes() != null ? request.getNotes() : "Recruiter updated status to " + request.getStatus());
         statusHistoryRepository.save(history);
@@ -167,7 +192,7 @@ public class ApplicationService {
         dto.setCandidateName(app.getCandidate().getUser().getFullName());
         dto.setCandidateEmail(app.getCandidate().getUser().getEmail());
         dto.setResumeId(app.getResume().getId());
-        dto.setResumeStorageUrl(app.getResume().getStorageUrl());
+        dto.setResumeStorageUrl("/api/resumes/" + app.getResume().getId() + "/download");
         dto.setStatus(app.getStatus());
         dto.setMatchScore(app.getMatchScore());
         dto.setSkillsMatchScore(app.getSkillsMatchScore());

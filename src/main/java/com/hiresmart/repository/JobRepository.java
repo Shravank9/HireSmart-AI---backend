@@ -12,8 +12,16 @@ public interface JobRepository extends JpaRepository<Job, Long> {
     List<Job> findByStatus(String status);
     List<Job> findByStatusAndApprovalStatus(String status, String approvalStatus);
     List<Job> findByApprovalStatus(String approvalStatus);
+    @Query("SELECT j FROM Job j WHERE " +
+           "(j.approvalStatus = 'PENDING_APPROVAL' OR j.approvalStatus = 'PENDING' OR j.status = 'PENDING') " +
+           "AND j.approvalStatus <> 'APPROVED' AND j.approvalStatus <> 'REJECTED' AND j.status <> 'REJECTED'")
+    List<Job> findPendingApprovalJobs();
     List<Job> findByCompanyId(Long companyId);
+    List<Job> findByCompanyIdAndStatusAndApprovalStatus(Long companyId, String status, String approvalStatus);
     List<Job> findByRecruiterId(Long recruiterId);
+
+    @Query("SELECT j FROM Job j WHERE j.recruiter.user.id = :userId")
+    List<Job> findByRecruiterUserId(@Param("userId") Long userId);
 
     @Query("SELECT j FROM Job j WHERE j.status = 'ACTIVE' AND j.approvalStatus = 'APPROVED' AND (" +
            "LOWER(j.title) LIKE LOWER(CONCAT('%', :query, '%')) OR " +

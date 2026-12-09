@@ -50,7 +50,7 @@ public class Job {
     private String requiredSkills; // JSON array of string tags
 
     @Column(length = 50)
-    private String status = "ACTIVE"; // ACTIVE, PAUSED, CLOSED, DRAFT
+    private String status = "PENDING"; // PENDING, ACTIVE, PAUSED, CLOSED, DRAFT, REJECTED
 
     @Column(name = "approval_status", length = 50)
     private String approvalStatus = "PENDING_APPROVAL"; // PENDING_APPROVAL, APPROVED, REJECTED

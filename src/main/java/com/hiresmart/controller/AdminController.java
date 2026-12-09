@@ -6,6 +6,7 @@ import com.hiresmart.entity.Company;
 import com.hiresmart.entity.Job;
 import com.hiresmart.entity.Resume;
 import com.hiresmart.entity.User;
+import com.hiresmart.dto.JobDtos;
 import com.hiresmart.repository.CandidateRepository;
 import com.hiresmart.repository.CompanyRepository;
 import com.hiresmart.repository.JobRepository;
@@ -13,6 +14,7 @@ import com.hiresmart.repository.ResumeRepository;
 import com.hiresmart.repository.UserRepository;
 import com.hiresmart.service.DashboardAnalyticsService;
 import com.hiresmart.service.EmailNotificationService;
+import com.hiresmart.service.JobService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -33,6 +35,7 @@ public class AdminController {
     private final CandidateRepository candidateRepository;
     private final ResumeRepository resumeRepository;
     private final EmailNotificationService emailNotificationService;
+    private final JobService jobService;
     private final ObjectMapper objectMapper;
 
     public AdminController(DashboardAnalyticsService analyticsService,
@@ -41,7 +44,8 @@ public class AdminController {
                            JobRepository jobRepository,
                            CandidateRepository candidateRepository,
                            ResumeRepository resumeRepository,
-                           EmailNotificationService emailNotificationService) {
+                           EmailNotificationService emailNotificationService,
+                           JobService jobService) {
         this.analyticsService = analyticsService;
         this.userRepository = userRepository;
         this.companyRepository = companyRepository;
@@ -49,6 +53,7 @@ public class AdminController {
         this.candidateRepository = candidateRepository;
         this.resumeRepository = resumeRepository;
         this.emailNotificationService = emailNotificationService;
+        this.jobService = jobService;
         this.objectMapper = new ObjectMapper();
     }
 
@@ -68,13 +73,17 @@ public class AdminController {
     }
 
     @GetMapping("/jobs/pending")
-    public ResponseEntity<List<Job>> getPendingJobs() {
-        return ResponseEntity.ok(jobRepository.findByApprovalStatus("PENDING_APPROVAL"));
+    public ResponseEntity<List<JobDtos.JobResponse>> getPendingJobs() {
+        return ResponseEntity.ok(jobRepository.findPendingApprovalJobs().stream()
+                .map(jobService::mapToDto)
+                .toList());
     }
 
     @GetMapping("/jobs/all")
-    public ResponseEntity<List<Job>> getAllAdminJobs() {
-        return ResponseEntity.ok(jobRepository.findAll());
+    public ResponseEntity<List<JobDtos.JobResponse>> getAllAdminJobs() {
+        return ResponseEntity.ok(jobRepository.findAll().stream()
+                .map(jobService::mapToDto)
+                .toList());
     }
 
     @PutMapping("/jobs/{id}/approve")
@@ -157,6 +166,7 @@ public class AdminController {
         Job job = jobRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Job not found with id: " + id));
         job.setApprovalStatus("REJECTED");
+        job.setStatus("REJECTED");
         jobRepository.save(job);
         String reason = payload != null && payload.containsKey("reason") ? payload.get("reason") : "Does not meet guidelines";
         return ResponseEntity.ok(Map.of("message", "Job vacancy rejected.", "reason", reason));

@@ -43,8 +43,13 @@ public class ApplicationController {
 
     @GetMapping("/job/{jobId}")
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
-    public ResponseEntity<List<ApplicationDtos.ApplicationResponse>> getApplicationsForJob(@PathVariable Long jobId) {
-        return ResponseEntity.ok(applicationService.getApplicationsForJob(jobId));
+    public ResponseEntity<List<ApplicationDtos.ApplicationResponse>> getApplicationsForJob(@PathVariable Long jobId,
+                                                                                            Authentication authentication) {
+        Claims claims = (Claims) authentication.getDetails();
+        Long userId = claims.get("userId", Long.class);
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        return ResponseEntity.ok(applicationService.getApplicationsForJob(jobId, userId, isAdmin));
     }
 
     @PutMapping("/{id}/status")
@@ -54,7 +59,8 @@ public class ApplicationController {
                                                                             Authentication authentication) {
         Claims claims = (Claims) authentication.getDetails();
         Long userId = claims.get("userId", Long.class);
-        User recruiterUser = userRepository.findById(userId).orElse(null);
+        User recruiterUser = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalStateException("Authenticated account not found."));
         return ResponseEntity.ok(applicationService.updateApplicationStatus(id, request, recruiterUser));
     }
 }

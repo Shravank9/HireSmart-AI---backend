@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(150) NOT NULL,
     role VARCHAR(50) NOT NULL,
+    google_subject VARCHAR(255) UNIQUE,
     is_verified BOOLEAN DEFAULT FALSE,
     status VARCHAR(50) DEFAULT 'ACTIVE',
     avatar_url VARCHAR(500),
@@ -68,8 +69,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     max_salary DECIMAL(12, 2),
     currency VARCHAR(10) DEFAULT 'INR',
     required_skills TEXT NOT NULL,
-    status VARCHAR(50) DEFAULT 'ACTIVE',
-    approval_status VARCHAR(50) DEFAULT 'APPROVED',
+    status VARCHAR(50) DEFAULT 'PENDING',
+    approval_status VARCHAR(50) DEFAULT 'PENDING_APPROVAL',
     vacancies_count INT DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

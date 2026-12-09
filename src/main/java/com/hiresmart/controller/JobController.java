@@ -32,7 +32,7 @@ public class JobController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
+    @PreAuthorize("hasRole('RECRUITER')")
     public ResponseEntity<JobDtos.JobResponse> createJob(@Valid @RequestBody JobDtos.JobCreateRequest request,
                                                          Authentication authentication) {
         Claims claims = (Claims) authentication.getDetails();

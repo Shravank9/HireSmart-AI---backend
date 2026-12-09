@@ -2,12 +2,7 @@ package com.hiresmart.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hiresmart.entity.Job;
-import jakarta.mail.internet.MimeMessage;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.lang.Nullable;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -24,32 +20,27 @@ import java.util.regex.Pattern;
 @Service
 public class EmailNotificationService {
 
-    @Nullable
-    private final JavaMailSender mailSender;
     private final ObjectMapper objectMapper;
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
 
-    @Value("${spring.mail.from:${spring.mail.username:hiresmartai22@gmail.com}}")
-    private String fromEmail;
+    @Value("${brevo.sender-email:}")
+    private String senderEmail;
 
-    @Value("${spring.mail.from-name:HireSmart AI}")
-    private String fromName;
-
-    @Value("${spring.mail.password:${SPRING_MAIL_PASSWORD:}}")
-    private String mailPassword;
+    @Value("${brevo.sender-name:HireSmart AI}")
+    private String senderName;
 
     @Value("${brevo.api-key:${BREVO_API_KEY:}}")
     private String brevoApiKey;
 
-    @Value("${resend.api-key:${RESEND_API_KEY:}}")
-    private String resendApiKey;
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
 
-    public EmailNotificationService(@Autowired(required = false) @Nullable JavaMailSender mailSender,
-            @Autowired(required = false) @Nullable ObjectMapper objectMapper) {
-        this.mailSender = mailSender;
-        this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
+    public EmailNotificationService(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
     }
 
-    @Async
     public void sendRegistrationOtp(String toEmail, String fullName, String otpCode) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
         String subject = "HireSmart AI - Account Verification Code";
@@ -90,19 +81,13 @@ public class EmailNotificationService {
                 + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
                 + "</td></tr></table></div>";
 
-        System.out.println("==================================================");
-        System.out.println("[REGISTRATION OTP] Code: " + otpCode + " for: " + toEmail + " (" + greetingName + ")");
-        System.out.println("==================================================");
-
         sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
 
-    @Async
     public void sendRegistrationOtp(String toEmail, String otpCode) {
         sendRegistrationOtp(toEmail, null, otpCode);
     }
 
-    @Async
     public void sendPasswordResetOtp(String toEmail, String fullName, String otpCode) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
         String subject = "HireSmart AI - Password Reset Request";
@@ -140,14 +125,9 @@ public class EmailNotificationService {
                 + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
                 + "</td></tr></table></div>";
 
-        System.out.println("==================================================");
-        System.out.println("[PASSWORD RESET OTP] Code: " + otpCode + " for: " + toEmail + " (" + greetingName + ")");
-        System.out.println("==================================================");
-
         sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
 
-    @Async
     public void sendLoginOtp(String toEmail, String fullName, String otpCode) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
         String subject = "HireSmart AI - Login Verification";
@@ -188,24 +168,17 @@ public class EmailNotificationService {
                 + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
                 + "</td></tr></table></div>";
 
-        System.out.println("==================================================");
-        System.out.println("[LOGIN OTP] Code: " + otpCode + " for: " + toEmail + " (" + greetingName + ")");
-        System.out.println("==================================================");
-
         sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
 
-    @Async
     public void sendLoginOtp(String toEmail, String otpCode) {
         sendLoginOtp(toEmail, null, otpCode);
     }
 
-    @Async
     public void sendPasswordResetOtp(String toEmail, String otpCode) {
         sendPasswordResetOtp(toEmail, null, otpCode);
     }
 
-    @Async
     public void sendWelcomeEmail(String toEmail, String fullName, String role) {
         String greetingName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Valued Member";
         String normalizedRole = (role != null) ? role.toUpperCase() : "CANDIDATE";
@@ -221,7 +194,7 @@ public class EmailNotificationService {
                 : "Apply with 1-click and practice with AI mock interviews.";
 
         String textBody = "Hi " + greetingName + ",\n\nWelcome to HireSmart AI!\n\nYour " + normalizedRole +
-                " account is now officially verified and activated.\n\nYou can access your dashboard at: https://frontend-seven-gamma-txc7puwr8y.vercel.app\n\n"
+                " account is now officially verified and activated.\n\nYou can access your dashboard at: " + frontendUrl + "\n\n"
                 +
                 "Best regards,\nThe HireSmart AI Team";
 
@@ -251,7 +224,7 @@ public class EmailNotificationService {
                 + feature3Title + ":</strong> " + feature3Desc + "</td></tr>"
                 + "</table></div>"
                 + "<div style=\"text-align: center; margin: 28px 0 16px;\">"
-                + "<a href=\"https://frontend-seven-gamma-txc7puwr8y.vercel.app\" style=\"display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; font-weight: 700; font-size: 14px; padding: 14px 34px; border-radius: 12px; text-decoration: none; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);\">"
+                + "<a href=\"" + frontendUrl + "\" style=\"display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; font-weight: 700; font-size: 14px; padding: 14px 34px; border-radius: 12px; text-decoration: none; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);\">"
                 + "Launch HireSmart AI Dashboard &rarr;"
                 + "</a></div>"
                 + "</td></tr>"
@@ -259,10 +232,6 @@ public class EmailNotificationService {
                 + "<p style=\"margin: 0 0 6px; font-size: 12px; color: #94a3b8;\">Sent with care by HireSmart AI Team</p>"
                 + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
                 + "</td></tr></table></div>";
-
-        System.out.println("==================================================");
-        System.out.println("[WELCOME EMAIL DISPATCH] Sent to: " + toEmail + " (" + greetingName + ")");
-        System.out.println("==================================================");
 
         sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
@@ -308,62 +277,11 @@ public class EmailNotificationService {
                 + "<p style=\"color: #94a3b8; font-size: 11px; text-align: center; margin: 0;\">© 2026 HireSmart AI. All rights reserved.</p>"
                 + "</div>";
 
-        System.out.println("==================================================");
-        System.out.println("[INTERVIEW INVITATION DISPATCH] Sending to: " + toEmail + " for: " + candidateName);
-        System.out.println("Job: " + jobTitle + " | Time: " + scheduledTime + " | Link: " + meetingLink);
-        System.out.println("==================================================");
-
         sendEmailDirect(toEmail, subject, content, htmlContent);
     }
 
     private void sendEmailDirect(String toEmail, String subject, String body, String htmlContent) {
-        // 1. Try Resend HTTPS API First (Never blocked on Render)
-        if (sendViaResend(toEmail, subject, htmlContent)) {
-            return;
-        }
-
-        // 2. Try Brevo HTTPS API (Never blocked on Render)
-        if (sendViaBrevo(toEmail, subject, htmlContent)) {
-            return;
-        }
-
-        // 2. Try Direct Gmail SMTP (Sends from hiresmartai22@gmail.com)
-        try {
-            if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
-                MimeMessage mimeMessage = mailSender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "utf-8");
-                String senderDisplayName = (fromName != null && !fromName.trim().isEmpty()) ? fromName.trim()
-                        : "HireSmart AI";
-                jakarta.mail.internet.InternetAddress fromAddr = new jakarta.mail.internet.InternetAddress(fromEmail,
-                        senderDisplayName, "UTF-8");
-                helper.setFrom(fromAddr);
-                helper.setReplyTo(fromAddr);
-                mimeMessage.setHeader("From", senderDisplayName + " <" + fromEmail + ">");
-                mimeMessage.setHeader("Sender", senderDisplayName + " <" + fromEmail + ">");
-                mimeMessage.setHeader("X-Mailer", "HireSmart AI Platform");
-                helper.setTo(toEmail);
-                helper.setSubject(subject);
-                helper.setText(body, htmlContent);
-                mailSender.send(mimeMessage);
-                System.out
-                        .println("🚀 [Email Sent] Successfully dispatched email from " + fromEmail + " to: " + toEmail);
-                return;
-            }
-        } catch (Exception e) {
-            System.err.println("⚠️ [Gmail SMTP Error] " + e.getMessage());
-        }
-
-        // 3. Fallback to Direct Port 465 SSL SMTP
-        if (sendViaDirectSmtpSsl(toEmail, subject, htmlContent)) {
-            return;
-        }
-
-        // 4. Fallback to Console
-        System.out.println("--------------------------------------------------");
-        System.out.println("TO: " + toEmail);
-        System.out.println("SUBJECT: " + subject);
-        System.out.println("BODY:\n" + body);
-        System.out.println("--------------------------------------------------");
+        sendViaBrevo(toEmail, subject, body, htmlContent);
     }
 
     @Async
@@ -407,7 +325,7 @@ public class EmailNotificationService {
                 + "Experience: " + expLevel + "\n"
                 + "Compensation: " + salaryStr + "\n"
                 + "AI Fit Score: " + matchScore + "%\n\n"
-                + "Log in to view details and 1-Click Apply: https://frontend-seven-gamma-txc7puwr8y.vercel.app\n\n"
+                + "Log in to view details and 1-Click Apply: " + frontendUrl + "\n\n"
                 + "Best regards,\nHireSmart AI Career Engine";
 
         String htmlContent = "<div style=\"background-color: #f1f5f9; padding: 36px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">"
@@ -444,7 +362,7 @@ public class EmailNotificationService {
                 + "</div>"
                 + "</div>"
                 + "<div style=\"text-align: center; margin: 24px 0 16px;\">"
-                + "<a href=\"https://frontend-seven-gamma-txc7puwr8y.vercel.app\" style=\"display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; font-weight: 700; font-size: 14px; padding: 14px 32px; border-radius: 12px; text-decoration: none; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);\">"
+                + "<a href=\"" + frontendUrl + "\" style=\"display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; font-weight: 700; font-size: 14px; padding: 14px 32px; border-radius: 12px; text-decoration: none; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);\">"
                 + "View Opening & 1-Click Apply on Portal &rarr;"
                 + "</a>"
                 + "</div>"
@@ -453,13 +371,9 @@ public class EmailNotificationService {
                 + "</p>"
                 + "</td></tr>"
                 + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
-                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong></p>"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent securely by HireSmart AI</p>"
                 + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Platform. All rights reserved.</p>"
                 + "</td></tr></table></div>";
-
-        System.out.println("==================================================");
-        System.out.println("[JOB ALERT BROADCAST] Sent to: " + toEmail + " for: " + jobTitle + " at " + companyName);
-        System.out.println("==================================================");
 
         sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
@@ -520,13 +434,9 @@ public class EmailNotificationService {
                 + "</div>"
                 + "</td></tr>"
                 + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
-                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong> • HireSmart AI Security Cloud</p>"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent securely by HireSmart AI Security</p>"
                 + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
                 + "</td></tr></table></div>";
-
-        System.out.println("==================================================");
-        System.out.println("[LOGIN SECURITY ALERT] Sent to: " + toEmail + " from device: " + cleanDevice);
-        System.out.println("==================================================");
 
         sendEmailDirect(toEmail, subject, textBody, htmlContent);
     }
@@ -550,176 +460,47 @@ public class EmailNotificationService {
                 + "<p style=\"color: #94a3b8; font-size: 11px; text-align: center; margin: 0;\">© 2026 HireSmart AI. All rights reserved.</p>"
                 + "</div>";
 
-        // 1. Try Resend HTTPS API First
-        if (sendViaResend(toEmail, subject, htmlContent)) {
-            return;
-        }
-
-        // 2. Try Brevo HTTPS API First
-        if (sendViaBrevo(toEmail, subject, htmlContent)) {
-            return;
-        }
-
-        // 2. Try Direct Gmail SMTP First (Sends from hiresmartai22@gmail.com to any
-        // recipient worldwide)
-        try {
-            if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
-                MimeMessage mimeMessage = mailSender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "utf-8");
-                String senderDisplayName = (fromName != null && !fromName.trim().isEmpty()) ? fromName.trim()
-                        : "HireSmart AI";
-                jakarta.mail.internet.InternetAddress fromAddr = new jakarta.mail.internet.InternetAddress(fromEmail,
-                        senderDisplayName, "UTF-8");
-                helper.setFrom(fromAddr);
-                helper.setReplyTo(fromAddr);
-                mimeMessage.setHeader("From", senderDisplayName + " <" + fromEmail + ">");
-                mimeMessage.setHeader("Sender", senderDisplayName + " <" + fromEmail + ">");
-                mimeMessage.setHeader("X-Mailer", "HireSmart AI Platform");
-                helper.setTo(toEmail);
-                helper.setSubject(subject);
-                helper.setText(body, htmlContent);
-                mailSender.send(mimeMessage);
-                System.out
-                        .println("🚀 [Email Sent] Successfully dispatched email from " + fromEmail + " to: " + toEmail);
-                return;
-            }
-        } catch (Exception e) {
-            System.err.println("⚠️ [Gmail SMTP Error] " + e.getMessage());
-        }
-
-        // 3. Fallback to Direct Port 465 SSL SMTP
-        if (sendViaDirectSmtpSsl(toEmail, subject, htmlContent)) {
-            return;
-        }
-
-        // 4. Fallback to Console
-        System.out.println("--------------------------------------------------");
-        System.out.println("TO: " + toEmail);
-        System.out.println("SUBJECT: " + subject);
-        System.out.println("BODY:\n" + body);
-        System.out.println("--------------------------------------------------");
+        sendViaBrevo(toEmail, subject, body, htmlContent);
     }
 
-    private boolean sendViaDirectSmtpSsl(String toEmail, String subject, String htmlContent) {
-        String user = (fromEmail != null && !fromEmail.isBlank()) ? fromEmail.trim() : "hiresmartai22@gmail.com";
-        String pass = (mailPassword != null && !mailPassword.isBlank()) ? mailPassword.trim() : "";
-
-        try {
-            java.util.Properties props = new java.util.Properties();
-            props.put("mail.smtp.host", "smtp.gmail.com");
-            props.put("mail.smtp.port", "465");
-            props.put("mail.smtp.auth", "true");
-            props.put("mail.smtp.ssl.enable", "true");
-            props.put("mail.smtp.socketFactory.port", "465");
-            props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
-            props.put("mail.smtp.socketFactory.fallback", "false");
-            props.put("mail.smtp.ssl.trust", "smtp.gmail.com");
-            props.put("mail.smtp.connectiontimeout", "6000");
-            props.put("mail.smtp.timeout", "6000");
-
-            jakarta.mail.Session session = jakarta.mail.Session.getInstance(props, new jakarta.mail.Authenticator() {
-                @Override
-                protected jakarta.mail.PasswordAuthentication getPasswordAuthentication() {
-                    return new jakarta.mail.PasswordAuthentication(user, pass);
-                }
-            });
-
-            MimeMessage msg = new MimeMessage(session);
-            msg.setFrom(new jakarta.mail.internet.InternetAddress(user, fromName != null ? fromName : "HireSmart AI",
-                    "UTF-8"));
-            msg.setRecipient(jakarta.mail.Message.RecipientType.TO, new jakarta.mail.internet.InternetAddress(toEmail));
-            msg.setSubject(subject, "UTF-8");
-            msg.setContent(htmlContent, "text/html; charset=UTF-8");
-
-            jakarta.mail.Transport.send(msg);
-            System.out.println("🚀 [Direct SSL SMTP Sent] Dispatched email to: " + toEmail);
-            return true;
-        } catch (Exception e) {
-            System.err.println("⚠️ [Direct SSL SMTP Error] " + e.getMessage());
-            return false;
+    private void sendViaBrevo(String toEmail, String subject, String textContent, String htmlContent) {
+        if (brevoApiKey == null || brevoApiKey.isBlank()) {
+            throw new IllegalStateException("Brevo email is not configured: BREVO_API_KEY is missing.");
         }
-    }
-
-    private boolean sendViaResend(String toEmail, String subject, String htmlContent) {
-        String key = (resendApiKey != null && !resendApiKey.isBlank()) ? resendApiKey.trim()
-                : System.getenv("RESEND_API_KEY");
-        if (key == null || key.isBlank()) {
-            return false;
+        if (senderEmail == null || senderEmail.isBlank()) {
+            throw new IllegalStateException("Brevo email is not configured: BREVO_SENDER_EMAIL is missing.");
         }
 
         try {
-            HttpClient client = HttpClient.newHttpClient();
             Map<String, Object> payload = Map.of(
-                    "from", "HireSmart AI <onboarding@resend.dev>",
-                    "to", List.of(toEmail),
-                    "subject", subject,
-                    "html", htmlContent);
-
-            String jsonPayload = objectMapper.writeValueAsString(payload);
-
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://api.resend.com/emails"))
-                    .header("Authorization", "Bearer " + key)
-                    .header("Content-Type", "application/json")
-                    .header("Accept", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, StandardCharsets.UTF_8))
-                    .build();
-
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                System.out.println("🚀 [Resend Email Sent] Successfully dispatched to " + toEmail
-                        + "! Response: " + response.body());
-                return true;
-            } else {
-                System.err.println("⚠️ [Resend Error] Code " + response.statusCode() + ": " + response.body());
-            }
-        } catch (Exception e) {
-            System.err.println("⚠️ [Resend Dispatch Error] " + e.getMessage());
-        }
-        return false;
-    }
-
-    private boolean sendViaBrevo(String toEmail, String subject, String htmlContent) {
-        String key = (brevoApiKey != null && !brevoApiKey.isBlank()) ? brevoApiKey.trim()
-                : System.getenv("BREVO_API_KEY");
-        if (key == null || key.isBlank()) {
-            return false;
-        }
-
-        try {
-            HttpClient client = HttpClient.newHttpClient();
-            String senderEmail = (fromEmail != null && !fromEmail.isBlank()) ? fromEmail.trim()
-                    : "hiresmartai22@gmail.com";
-            String senderName = (fromName != null && !fromName.isBlank()) ? fromName.trim() : "HireSmart AI";
-
-            Map<String, Object> payload = Map.of(
-                    "sender", Map.of("name", senderName, "email", senderEmail),
+                    "sender", Map.of("name", senderName, "email", senderEmail.trim()),
                     "to", List.of(Map.of("email", toEmail)),
                     "subject", subject,
+                    "textContent", textContent,
                     "htmlContent", htmlContent);
 
             String jsonPayload = objectMapper.writeValueAsString(payload);
-
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("https://api.brevo.com/v3/smtp/email"))
-                    .header("api-key", key)
+                    .timeout(Duration.ofSeconds(15))
+                    .header("api-key", brevoApiKey.trim())
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, StandardCharsets.UTF_8))
                     .build();
 
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                System.out.println("🚀 [Brevo Email Sent] Dispatched to " + toEmail + " from " + senderEmail
-                        + " via Brevo API! Response: " + response.body());
-                return true;
-            } else {
-                System.err.println("⚠️ [Brevo Error] Code " + response.statusCode() + ": " + response.body());
+            HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("Brevo rejected the email request with HTTP " + response.statusCode() + ".");
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Brevo email request was interrupted.", e);
+        } catch (IllegalStateException e) {
+            throw e;
         } catch (Exception e) {
-            System.err.println("⚠️ [Brevo Dispatch Error] " + e.getMessage());
+            throw new IllegalStateException("Brevo email delivery failed.", e);
         }
-        return false;
     }
 
     @Async
@@ -794,7 +575,7 @@ public class EmailNotificationService {
                 + "</p>"
                 + "</td></tr>"
                 + "<tr><td style=\"padding: 20px 36px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;\">"
-                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent directly from <strong>hiresmartai22@gmail.com</strong> • HireSmart AI Security Cloud</p>"
+                + "<p style=\"margin: 0 0 4px; font-size: 12px; color: #64748b;\">Sent securely by HireSmart AI Security</p>"
                 + "<p style=\"margin: 0; font-size: 11px; color: #cbd5e1;\">© 2026 HireSmart AI Inc. All rights reserved.</p>"
                 + "</td></tr></table></div>";
 
