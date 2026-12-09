@@ -208,3 +208,53 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     details TEXT,
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS community_posts (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    author_id BIGINT NOT NULL,
+    content TEXT NOT NULL,
+    category VARCHAR(40) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PUBLISHED',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_community_posts_status_created (status, created_at),
+    CONSTRAINT fk_community_post_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS community_comments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    post_id BIGINT NOT NULL,
+    author_id BIGINT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_community_comments_post_created (post_id, created_at),
+    CONSTRAINT fk_community_comment_post FOREIGN KEY (post_id) REFERENCES community_posts (id) ON DELETE CASCADE,
+    CONSTRAINT fk_community_comment_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS community_post_likes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    post_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_community_likes_post (post_id),
+    CONSTRAINT fk_community_like_post FOREIGN KEY (post_id) REFERENCES community_posts (id) ON DELETE CASCADE,
+    CONSTRAINT fk_community_like_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT uk_community_like_post_user UNIQUE (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS community_post_reports (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    post_id BIGINT NOT NULL,
+    reporter_id BIGINT NOT NULL,
+    reason VARCHAR(40) NOT NULL,
+    details VARCHAR(1000),
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    moderator_note VARCHAR(1000),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TIMESTAMP NULL,
+    INDEX idx_community_reports_status_created (status, created_at),
+    CONSTRAINT fk_community_report_post FOREIGN KEY (post_id) REFERENCES community_posts (id) ON DELETE CASCADE,
+    CONSTRAINT fk_community_reporter FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT uk_community_report_post_user UNIQUE (post_id, reporter_id)
+);
