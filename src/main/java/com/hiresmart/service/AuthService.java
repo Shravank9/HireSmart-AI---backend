@@ -273,9 +273,8 @@ public class AuthService {
                 return buildAuthResponse(existing);
             }
 
-            // New user registration via Google
-            String requestedRole = request.getRole() != null ? request.getRole().trim().toUpperCase() : "";
-            String targetRole = "RECRUITER".equals(requestedRole) ? "RECRUITER" : "CANDIDATE";
+            // New user registration via Google starts in onboarding until role selection is completed
+            String targetRole = "CANDIDATE";
 
             User newUser = new User();
             newUser.setEmail(googleEmail);
@@ -288,24 +287,10 @@ public class AuthService {
             if (picture != null) newUser.setAvatarUrl(picture);
             newUser = userRepository.save(newUser);
 
-            if ("CANDIDATE".equals(targetRole)) {
-                Candidate c = new Candidate();
-                c.setUser(newUser);
-                c.setTitle("Software Candidate");
-                candidateRepository.save(c);
-            } else if ("RECRUITER".equals(targetRole)) {
-                Company company = companyRepository.findByName("Tech Solutions Inc")
-                        .orElseGet(() -> {
-                            Company nc = new Company();
-                            nc.setName("Tech Solutions Inc");
-                            nc.setIndustry("Technology & Software");
-                            return companyRepository.save(nc);
-                        });
-                Recruiter r = new Recruiter();
-                r.setUser(newUser);
-                r.setCompany(company);
-                recruiterRepository.save(r);
-            }
+            Candidate c = new Candidate();
+            c.setUser(newUser);
+            c.setTitle("Software Candidate");
+            candidateRepository.save(c);
 
             sendWelcomeEmailBestEffort(newUser);
             if (notificationService != null) {
@@ -315,7 +300,9 @@ public class AuthService {
                         "/admin-users");
             }
 
-            return buildAuthResponse(newUser);
+            AuthDtos.AuthResponse response = buildAuthResponse(newUser);
+            response.setNewUser(true);
+            return response;
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {

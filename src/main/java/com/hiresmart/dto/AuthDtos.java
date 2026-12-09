@@ -178,6 +178,7 @@ public class AuthDtos {
         private Long recruiterId;
         private Long companyId;
         private String companyName;
+        private boolean newUser;
 
         public AuthResponse(String token, Long userId, String email, String fullName, String role) {
             this.token = token;
@@ -202,6 +203,8 @@ public class AuthDtos {
         public void setCompanyId(Long companyId) { this.companyId = companyId; }
         public String getCompanyName() { return companyName; }
         public void setCompanyName(String companyName) { this.companyName = companyName; }
+        public boolean isNewUser() { return newUser; }
+        public void setNewUser(boolean newUser) { this.newUser = newUser; }
     }
 
     public static class RoleSelectionRequest {
