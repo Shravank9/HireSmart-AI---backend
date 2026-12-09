@@ -14,7 +14,9 @@ import com.hiresmart.repository.UserRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,19 +36,22 @@ public class CommunityService {
     private final CommunityPostReportRepository reportRepository;
     private final UserRepository userRepository;
     private final InAppNotificationService notificationService;
+    private final CommunityMediaStorageService mediaStorageService;
 
     public CommunityService(CommunityPostRepository postRepository,
                             CommunityCommentRepository commentRepository,
                             CommunityPostLikeRepository likeRepository,
                             CommunityPostReportRepository reportRepository,
                             UserRepository userRepository,
-                            InAppNotificationService notificationService) {
+                            InAppNotificationService notificationService,
+                            CommunityMediaStorageService mediaStorageService) {
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
         this.likeRepository = likeRepository;
         this.reportRepository = reportRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
+        this.mediaStorageService = mediaStorageService;
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +66,13 @@ public class CommunityService {
     }
 
     @Transactional
-    public CommunityDtos.PostResponse createPost(Long userId, CommunityDtos.CreatePostRequest request) {
+    public CommunityDtos.PostResponse createPost(Long userId, CommunityDtos.CreatePostRequest request) throws IOException {
+        return createPost(userId, request, null);
+    }
+
+    @Transactional
+    public CommunityDtos.PostResponse createPost(Long userId, CommunityDtos.CreatePostRequest request,
+                                                 MultipartFile media) throws IOException {
         String content = normalizeText(request.content(), 5000, "Post content");
         String category = normalizeChoice(request.category(), CATEGORIES, "Post category");
         User author = userRepository.findById(userId)
@@ -75,7 +86,14 @@ public class CommunityService {
         post.setContent(content);
         post.setCategory(category);
         post.setStatus("PUBLISHED");
-        return toPostResponse(postRepository.save(post), userId);
+        post = postRepository.save(post);
+        if (media != null && !media.isEmpty()) {
+            CommunityMediaStorageService.UploadResult uploaded = mediaStorageService.uploadImage(media, post.getId());
+            post.setMediaKey(uploaded.storageKey());
+            post.setMediaContentType(uploaded.contentType());
+            post = postRepository.save(post);
+        }
+        return toPostResponse(post, userId);
     }
 
     @Transactional
@@ -113,6 +131,16 @@ public class CommunityService {
             likeRepository.save(like);
         }
         return toPostResponse(post, userId);
+    }
+
+    @Transactional(readOnly = true)
+    public CommunityMediaStorageService.DownloadResult getMedia(Long postId, boolean admin) {
+        CommunityPost post = getPost(postId);
+        if (!"PUBLISHED".equals(post.getStatus()) && !admin) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Community image was not found.");
+        }
+        return mediaStorageService.downloadImage(post.getMediaKey(), post.getMediaContentType());
     }
 
     @Transactional(readOnly = true)
@@ -230,6 +258,7 @@ public class CommunityService {
     private CommunityDtos.PostResponse toPostResponse(CommunityPost post, long likeCount, long commentCount, boolean likedByMe) {
         return new CommunityDtos.PostResponse(
                 post.getId(), post.getContent(), post.getCategory(), post.getStatus(),
+                post.getMediaKey() == null ? null : "/api/community/posts/" + post.getId() + "/media",
                 post.getAuthor().getId(), post.getAuthor().getFullName(), post.getAuthor().getRole(),
                 post.getCreatedAt(), likeCount, commentCount, likedByMe
         );

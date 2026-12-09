@@ -15,6 +15,7 @@ public final class CommunityDtos {
             String content,
             String category,
             String status,
+            String mediaUrl,
             Long authorId,
             String authorName,
             String authorRole,

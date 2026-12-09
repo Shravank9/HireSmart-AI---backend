@@ -215,6 +215,8 @@ CREATE TABLE IF NOT EXISTS community_posts (
     content TEXT NOT NULL,
     category VARCHAR(40) NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'PUBLISHED',
+    media_key VARCHAR(500),
+    media_content_type VARCHAR(100),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_community_posts_status_created (status, created_at),

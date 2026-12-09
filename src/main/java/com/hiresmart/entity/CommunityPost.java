@@ -25,6 +25,12 @@ public class CommunityPost {
     @Column(nullable = false, length = 20)
     private String status = "PUBLISHED";
 
+    @Column(name = "media_key", length = 500)
+    private String mediaKey;
+
+    @Column(name = "media_content_type", length = 100)
+    private String mediaContentType;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -52,6 +58,10 @@ public class CommunityPost {
     public void setCategory(String category) { this.category = category; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getMediaKey() { return mediaKey; }
+    public void setMediaKey(String mediaKey) { this.mediaKey = mediaKey; }
+    public String getMediaContentType() { return mediaContentType; }
+    public void setMediaContentType(String mediaContentType) { this.mediaContentType = mediaContentType; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

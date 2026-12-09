@@ -1,13 +1,18 @@
 package com.hiresmart.controller;
 
 import com.hiresmart.dto.CommunityDtos;
+import com.hiresmart.service.CommunityMediaStorageService;
 import com.hiresmart.service.CommunityService;
 import io.jsonwebtoken.Claims;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -28,11 +33,22 @@ public class CommunityController {
         return ResponseEntity.ok(communityService.getPosts(userId(authentication), page, size, isAdmin(authentication)));
     }
 
-    @PostMapping("/posts")
+    @PostMapping(value = "/posts", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('CANDIDATE', 'RECRUITER')")
     public ResponseEntity<CommunityDtos.PostResponse> createPost(
-            @RequestBody CommunityDtos.CreatePostRequest request, Authentication authentication) {
+            @RequestBody CommunityDtos.CreatePostRequest request, Authentication authentication) throws IOException {
         return ResponseEntity.ok(communityService.createPost(userId(authentication), request));
+    }
+
+    @PostMapping(value = "/posts", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('CANDIDATE', 'RECRUITER')")
+    public ResponseEntity<CommunityDtos.PostResponse> createPostWithMedia(
+            @RequestParam String content,
+            @RequestParam String category,
+            @RequestParam MultipartFile media,
+            Authentication authentication) throws IOException {
+        return ResponseEntity.ok(communityService.createPost(userId(authentication),
+                new CommunityDtos.CreatePostRequest(content, category), media));
     }
 
     @PutMapping("/posts/{postId}")
@@ -53,6 +69,16 @@ public class CommunityController {
     public ResponseEntity<CommunityDtos.PostResponse> toggleLike(
             @PathVariable Long postId, Authentication authentication) {
         return ResponseEntity.ok(communityService.toggleLike(postId, userId(authentication)));
+    }
+
+    @GetMapping("/posts/{postId}/media")
+    public ResponseEntity<byte[]> getMedia(@PathVariable Long postId, Authentication authentication) {
+        CommunityMediaStorageService.DownloadResult media = communityService.getMedia(postId, isAdmin(authentication));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(media.contentType()))
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=300")
+                .body(media.content());
     }
 
     @GetMapping("/posts/{postId}/comments")

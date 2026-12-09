@@ -40,7 +40,7 @@ class CommunityServiceTest {
     void setUp() {
         InAppNotificationService notificationService = new InAppNotificationService(notificationRepository, userRepository);
         communityService = new CommunityService(postRepository, commentRepository, likeRepository, reportRepository,
-                userRepository, notificationService);
+                userRepository, notificationService, null);
     }
 
     @Test
