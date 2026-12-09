@@ -14,10 +14,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -82,5 +85,30 @@ class AuthServiceTest {
 
         verify(userRepository, never()).save(any(User.class));
         verifyNoInteractions(candidateRepository, recruiterRepository, companyRepository);
+    }
+
+    @Test
+    void googleWelcomeEmailFailureDoesNotFailAuthentication() {
+        EmailNotificationService unavailableEmailService = new EmailNotificationService(new ObjectMapper()) {
+            @Override
+            public void sendWelcomeEmail(String toEmail, String fullName, String role) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Email unavailable");
+            }
+        };
+        AuthService service = new AuthService(
+                userRepository,
+                candidateRepository,
+                recruiterRepository,
+                companyRepository,
+                emailVerificationRepository,
+                passwordEncoder,
+                new JwtTokenProvider(),
+                unavailableEmailService);
+        User user = new User();
+        user.setEmail("candidate@example.com");
+        user.setFullName("Candidate");
+        user.setRole("CANDIDATE");
+
+        assertDoesNotThrow(() -> service.sendWelcomeEmailBestEffort(user));
     }
 }

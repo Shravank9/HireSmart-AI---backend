@@ -8,10 +8,14 @@ import com.hiresmart.config.JwtTokenProvider;
 import com.hiresmart.dto.AuthDtos;
 import com.hiresmart.entity.*;
 import com.hiresmart.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.security.SecureRandom;
@@ -20,6 +24,7 @@ import java.util.List;
 @Service
 public class AuthService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
     private final CandidateRepository candidateRepository;
@@ -285,13 +290,22 @@ public class AuthService {
                 recruiterRepository.save(r);
             }
 
-            emailNotificationService.sendWelcomeEmail(newUser.getEmail(), newUser.getFullName(), newUser.getRole());
+            sendWelcomeEmailBestEffort(newUser);
 
             return buildAuthResponse(newUser);
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
             throw new IllegalArgumentException("Google Sign-In failed. Verify the configured OAuth client and try again.");
+        }
+    }
+
+    void sendWelcomeEmailBestEffort(User user) {
+        try {
+            emailNotificationService.sendWelcomeEmail(user.getEmail(), user.getFullName(), user.getRole());
+        } catch (ResponseStatusException e) {
+            logger.warn("Google account was created, but the welcome email could not be sent (HTTP {}).",
+                    e.getStatusCode().value());
         }
     }
 
