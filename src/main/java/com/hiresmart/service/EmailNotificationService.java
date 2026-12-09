@@ -2,9 +2,13 @@ package com.hiresmart.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hiresmart.entity.Job;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -20,6 +24,7 @@ import java.util.regex.Pattern;
 @Service
 public class EmailNotificationService {
 
+    private static final Logger logger = LoggerFactory.getLogger(EmailNotificationService.class);
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -506,10 +511,12 @@ public class EmailNotificationService {
 
     private void sendViaBrevo(String toEmail, String subject, String textContent, String htmlContent) {
         if (brevoApiKey == null || brevoApiKey.isBlank()) {
-            throw new IllegalStateException("Brevo email is not configured: BREVO_API_KEY is missing.");
+            logger.error("Email delivery is unavailable because BREVO_API_KEY is not configured.");
+            throw emailUnavailable();
         }
         if (senderEmail == null || senderEmail.isBlank()) {
-            throw new IllegalStateException("Brevo email is not configured: BREVO_SENDER_EMAIL is missing.");
+            logger.error("Email delivery is unavailable because BREVO_SENDER_EMAIL is not configured.");
+            throw emailUnavailable();
         }
 
         try {
@@ -532,16 +539,25 @@ public class EmailNotificationService {
 
             HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException("Brevo rejected the email request with HTTP " + response.statusCode() + ".");
+                logger.error("Brevo rejected an email request with HTTP {}.", response.statusCode());
+                throw emailUnavailable();
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Brevo email request was interrupted.", e);
-        } catch (IllegalStateException e) {
+            logger.error("Brevo email delivery was interrupted.", e);
+            throw emailUnavailable();
+        } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("Brevo email delivery failed.", e);
+            logger.error("Brevo email delivery failed.", e);
+            throw emailUnavailable();
         }
+    }
+
+    private ResponseStatusException emailUnavailable() {
+        return new ResponseStatusException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Email verification is temporarily unavailable. Please try again later.");
     }
 
     @Async
