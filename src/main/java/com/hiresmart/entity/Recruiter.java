@@ -27,6 +27,9 @@ public class Recruiter {
     @Column(length = 30)
     private String phone;
 
+    @Column(name = "company_email", length = 254)
+    private String companyEmail;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -47,6 +50,8 @@ public class Recruiter {
     public void setTitle(String title) { this.title = title; }
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
+    public String getCompanyEmail() { return companyEmail; }
+    public void setCompanyEmail(String companyEmail) { this.companyEmail = companyEmail; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

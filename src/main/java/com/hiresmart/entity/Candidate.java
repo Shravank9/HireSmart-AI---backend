@@ -1,6 +1,7 @@
 package com.hiresmart.entity;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -41,6 +42,21 @@ public class Candidate {
     @Column(name = "certifications_json", columnDefinition = "TEXT")
     private String certificationsJson;
 
+    @Column(name = "achievements_json", columnDefinition = "TEXT")
+    private String achievementsJson;
+
+    @Column(name = "preferred_job_roles_json", columnDefinition = "TEXT")
+    private String preferredJobRolesJson;
+
+    @Column(name = "preferred_locations_json", columnDefinition = "TEXT")
+    private String preferredLocationsJson;
+
+    @Column(name = "expected_salary", precision = 14, scale = 2)
+    private BigDecimal expectedSalary;
+
+    @Column(name = "career_interests", columnDefinition = "TEXT")
+    private String careerInterests;
+
     @Column(name = "linkedin_url")
     private String linkedinUrl;
 
@@ -80,6 +96,16 @@ public class Candidate {
     public void setProjectsJson(String projectsJson) { this.projectsJson = projectsJson; }
     public String getCertificationsJson() { return certificationsJson; }
     public void setCertificationsJson(String certificationsJson) { this.certificationsJson = certificationsJson; }
+    public String getAchievementsJson() { return achievementsJson; }
+    public void setAchievementsJson(String achievementsJson) { this.achievementsJson = achievementsJson; }
+    public String getPreferredJobRolesJson() { return preferredJobRolesJson; }
+    public void setPreferredJobRolesJson(String preferredJobRolesJson) { this.preferredJobRolesJson = preferredJobRolesJson; }
+    public String getPreferredLocationsJson() { return preferredLocationsJson; }
+    public void setPreferredLocationsJson(String preferredLocationsJson) { this.preferredLocationsJson = preferredLocationsJson; }
+    public BigDecimal getExpectedSalary() { return expectedSalary; }
+    public void setExpectedSalary(BigDecimal expectedSalary) { this.expectedSalary = expectedSalary; }
+    public String getCareerInterests() { return careerInterests; }
+    public void setCareerInterests(String careerInterests) { this.careerInterests = careerInterests; }
     public String getLinkedinUrl() { return linkedinUrl; }
     public void setLinkedinUrl(String linkedinUrl) { this.linkedinUrl = linkedinUrl; }
     public String getGithubUrl() { return githubUrl; }

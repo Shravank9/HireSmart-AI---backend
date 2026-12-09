@@ -294,6 +294,47 @@ public class EmailNotificationService {
     }
 
     @Async
+    public void sendJobApprovalNotification(String toEmail, String recruiterName, String jobTitle) {
+        String name = recruiterName != null && !recruiterName.isBlank() ? recruiterName.trim() : "Recruiter";
+        sendNoticeEmail(toEmail, "Job posting approved - " + jobTitle,
+                "Hello " + name + ",\n\nYour job posting \"" + jobTitle
+                        + "\" has been approved and is now visible to candidates.\n\nHireSmart AI");
+    }
+
+    @Async
+    public void sendJobRejectionNotification(String toEmail, String recruiterName, String jobTitle, String reason) {
+        String name = recruiterName != null && !recruiterName.isBlank() ? recruiterName.trim() : "Recruiter";
+        String decisionReason = reason != null && !reason.isBlank() ? reason.trim() : "Please review the posting guidelines.";
+        sendNoticeEmail(toEmail, "Job posting update - " + jobTitle,
+                "Hello " + name + ",\n\nYour job posting \"" + jobTitle + "\" was not approved.\n\nReason: "
+                        + decisionReason + "\n\nYou may update the posting and submit it for review again.\n\nHireSmart AI");
+    }
+
+    @Async
+    public void sendNewApplicationNotification(String toEmail, String recruiterName, String candidateName, String jobTitle) {
+        String name = recruiterName != null && !recruiterName.isBlank() ? recruiterName.trim() : "Recruiter";
+        String candidate = candidateName != null && !candidateName.isBlank() ? candidateName.trim() : "A candidate";
+        sendNoticeEmail(toEmail, "New application received - " + jobTitle,
+                "Hello " + name + ",\n\n" + candidate + " applied for \"" + jobTitle
+                        + "\". Sign in to review the candidate and resume.\n\nHireSmart AI");
+    }
+
+    private void sendNoticeEmail(String toEmail, String subject, String textContent) {
+        String htmlContent = "<div style=\"font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a\">"
+                + "<h2 style=\"color:#2563eb\">HireSmart AI</h2><pre style=\"font-family:inherit;white-space:pre-wrap;line-height:1.6\">"
+                + escapeHtml(textContent) + "</pre></div>";
+        sendEmailDirect(toEmail, subject, textContent, htmlContent);
+    }
+
+    private String escapeHtml(String value) {
+        return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+
+    @Async
     public void sendJobVacancyAlert(String toEmail, String candidateName, Job job, int matchScore, List<String> matchedSkills) {
         String greetingName = (candidateName != null && !candidateName.isBlank()) ? candidateName.trim() : "Valued Candidate";
         String companyName = (job.getCompany() != null && job.getCompany().getName() != null) ? job.getCompany().getName() : "HireSmart Enterprise Partner";

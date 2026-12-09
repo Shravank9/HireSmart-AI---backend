@@ -14,6 +14,7 @@ import com.hiresmart.repository.ResumeRepository;
 import com.hiresmart.repository.UserRepository;
 import com.hiresmart.service.DashboardAnalyticsService;
 import com.hiresmart.service.EmailNotificationService;
+import com.hiresmart.service.InAppNotificationService;
 import com.hiresmart.service.JobService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -35,6 +36,7 @@ public class AdminController {
     private final CandidateRepository candidateRepository;
     private final ResumeRepository resumeRepository;
     private final EmailNotificationService emailNotificationService;
+    private final InAppNotificationService notificationService;
     private final JobService jobService;
     private final ObjectMapper objectMapper;
 
@@ -45,6 +47,7 @@ public class AdminController {
                            CandidateRepository candidateRepository,
                            ResumeRepository resumeRepository,
                            EmailNotificationService emailNotificationService,
+                           InAppNotificationService notificationService,
                            JobService jobService) {
         this.analyticsService = analyticsService;
         this.userRepository = userRepository;
@@ -53,6 +56,7 @@ public class AdminController {
         this.candidateRepository = candidateRepository;
         this.resumeRepository = resumeRepository;
         this.emailNotificationService = emailNotificationService;
+        this.notificationService = notificationService;
         this.jobService = jobService;
         this.objectMapper = new ObjectMapper();
     }
@@ -93,6 +97,16 @@ public class AdminController {
         job.setApprovalStatus("APPROVED");
         job.setStatus("ACTIVE");
         jobRepository.save(job);
+        if (job.getRecruiter() != null && job.getRecruiter().getUser() != null) {
+            emailNotificationService.sendJobApprovalNotification(
+                    job.getRecruiter().getUser().getEmail(),
+                    job.getRecruiter().getUser().getFullName(),
+                    job.getTitle());
+            notificationService.createForUser(job.getRecruiter().getUser().getId(), "JOB_APPROVED",
+                    "Job posting approved",
+                    "Your job posting \"" + job.getTitle() + "\" is approved and now visible to candidates.",
+                    "/recruiter-jobs");
+        }
 
         // Broadcast automated AI job alert to all matching job seekers
         broadcastJobAlert(job);
@@ -169,6 +183,17 @@ public class AdminController {
         job.setStatus("REJECTED");
         jobRepository.save(job);
         String reason = payload != null && payload.containsKey("reason") ? payload.get("reason") : "Does not meet guidelines";
+        if (job.getRecruiter() != null && job.getRecruiter().getUser() != null) {
+            emailNotificationService.sendJobRejectionNotification(
+                    job.getRecruiter().getUser().getEmail(),
+                    job.getRecruiter().getUser().getFullName(),
+                    job.getTitle(),
+                    reason);
+            notificationService.createForUser(job.getRecruiter().getUser().getId(), "JOB_REJECTED",
+                    "Job posting rejected",
+                    "Your job posting \"" + job.getTitle() + "\" was rejected. Reason: " + reason,
+                    "/recruiter-jobs");
+        }
         return ResponseEntity.ok(Map.of("message", "Job vacancy rejected.", "reason", reason));
     }
 

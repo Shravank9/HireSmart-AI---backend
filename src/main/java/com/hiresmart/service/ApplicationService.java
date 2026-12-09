@@ -26,6 +26,7 @@ public class ApplicationService {
     private final AuditLogRepository auditLogRepository;
     private final AiJobMatchingService aiJobMatchingService;
     private final EmailNotificationService emailNotificationService;
+    private final InAppNotificationService notificationService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public ApplicationService(ApplicationRepository applicationRepository,
@@ -35,7 +36,8 @@ public class ApplicationService {
                               ApplicationStatusHistoryRepository statusHistoryRepository,
                               AuditLogRepository auditLogRepository,
                               AiJobMatchingService aiJobMatchingService,
-                              EmailNotificationService emailNotificationService) {
+                              EmailNotificationService emailNotificationService,
+                              InAppNotificationService notificationService) {
         this.applicationRepository = applicationRepository;
         this.jobRepository = jobRepository;
         this.candidateRepository = candidateRepository;
@@ -44,6 +46,7 @@ public class ApplicationService {
         this.auditLogRepository = auditLogRepository;
         this.aiJobMatchingService = aiJobMatchingService;
         this.emailNotificationService = emailNotificationService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -107,6 +110,22 @@ public class ApplicationService {
         log.setEntityType("APPLICATION");
         log.setEntityId(application.getId());
         auditLogRepository.save(log);
+
+        notificationService.createForUser(candidate.getUser().getId(), "APPLICATION_SUBMITTED",
+                "Application submitted",
+                "Your application for " + job.getTitle() + " at " + job.getCompany().getName() + " was submitted.",
+                "/candidate-pipeline");
+        if (job.getRecruiter() != null && job.getRecruiter().getUser() != null) {
+            emailNotificationService.sendNewApplicationNotification(
+                    job.getRecruiter().getUser().getEmail(),
+                    job.getRecruiter().getUser().getFullName(),
+                    candidate.getUser().getFullName(),
+                    job.getTitle());
+            notificationService.createForUser(job.getRecruiter().getUser().getId(), "NEW_APPLICATION",
+                    "New job application",
+                    candidate.getUser().getFullName() + " applied for " + job.getTitle() + ".",
+                    "/recruiter-dashboard");
+        }
 
         return mapToDto(application);
     }
@@ -178,6 +197,10 @@ public class ApplicationService {
                 application.getJob().getTitle(),
                 application.getStatus()
         );
+        notificationService.createForUser(application.getCandidate().getUser().getId(), "APPLICATION_STATUS",
+                "Application status updated",
+                "Your application for " + application.getJob().getTitle() + " is now " + newStatus.replace('_', ' ') + ".",
+                "/candidate-pipeline");
 
         return mapToDto(application);
     }

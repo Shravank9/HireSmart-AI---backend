@@ -18,12 +18,15 @@ public class JobService {
 
     private final JobRepository jobRepository;
     private final RecruiterRepository recruiterRepository;
+    private final InAppNotificationService notificationService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public JobService(JobRepository jobRepository,
-                      RecruiterRepository recruiterRepository) {
+                      RecruiterRepository recruiterRepository,
+                      InAppNotificationService notificationService) {
         this.jobRepository = jobRepository;
         this.recruiterRepository = recruiterRepository;
+        this.notificationService = notificationService;
     }
 
     public List<JobDtos.JobResponse> getAllJobs(String search) {
@@ -52,6 +55,15 @@ public class JobService {
         Company company = recruiter.getCompany();
         if (company == null) {
             throw new IllegalStateException("Recruiter profile is not linked to a company.");
+        }
+        if (isBlank(recruiter.getTitle())
+                || isBlank(recruiter.getPhone())
+                || isBlank(recruiter.getCompanyEmail())
+                || isBlank(company.getWebsite())
+                || isBlank(company.getLocation())
+                || isBlank(company.getIndustry())
+                || isBlank(company.getDescription())) {
+            throw new IllegalStateException("Complete your recruiter and company profile before posting a job.");
         }
 
         Job job = new Job();
@@ -84,6 +96,10 @@ public class JobService {
         }
 
         job = jobRepository.save(job);
+        notificationService.createForRole("ADMIN", "JOB_PENDING_APPROVAL",
+                "Job awaiting review",
+                job.getTitle() + " at " + company.getName() + " was submitted for approval.",
+                "/admin-dashboard");
         return mapToDto(job);
     }
 
@@ -126,5 +142,9 @@ public class JobService {
         }
 
         return dto;
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }
