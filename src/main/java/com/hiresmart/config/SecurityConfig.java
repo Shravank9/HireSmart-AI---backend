@@ -75,6 +75,13 @@ public class SecurityConfig {
                 .requestMatchers("/api/jobs/**").hasAnyRole("RECRUITER", "ADMIN")
                 .requestMatchers("/api/ai/**").authenticated()
                 .requestMatchers("/api/community/admin/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET,
+                    "/api/community/posts",
+                    "/api/community/posts/*/comments",
+                    "/api/community/posts/*/media",
+                    "/api/community/posts/*/media/*",
+                    "/api/community/users/*"
+                ).permitAll()
                 .requestMatchers("/api/community/**").authenticated()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/recruiter/**").hasAnyRole("RECRUITER", "ADMIN")

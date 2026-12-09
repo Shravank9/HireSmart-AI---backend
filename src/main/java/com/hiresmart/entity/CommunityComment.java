@@ -23,6 +23,9 @@ public class CommunityComment {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
+    @Column(name = "parent_comment_id")
+    private Long parentCommentId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -38,5 +41,7 @@ public class CommunityComment {
     public void setAuthor(User author) { this.author = author; }
     public String getContent() { return content; }
     public void setContent(String content) { this.content = content; }
+    public Long getParentCommentId() { return parentCommentId; }
+    public void setParentCommentId(Long parentCommentId) { this.parentCommentId = parentCommentId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

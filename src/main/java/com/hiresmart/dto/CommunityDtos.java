@@ -1,12 +1,13 @@
 package com.hiresmart.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public final class CommunityDtos {
     private CommunityDtos() {}
 
     public record CreatePostRequest(String content, String category) {}
-    public record CreateCommentRequest(String content) {}
+    public record CreateCommentRequest(String content, Long parentCommentId) {}
     public record CreateReportRequest(String reason, String details) {}
     public record ModerateReportRequest(String action, String moderatorNote) {}
 
@@ -16,18 +17,24 @@ public final class CommunityDtos {
             String category,
             String status,
             String mediaUrl,
+            List<String> mediaUrls,
             Long authorId,
             String authorName,
             String authorRole,
             LocalDateTime createdAt,
             long likeCount,
             long commentCount,
-            boolean likedByMe
+            long saveCount,
+            long shareCount,
+            boolean likedByMe,
+            boolean savedByMe,
+            boolean authorFollowedByMe
     ) {}
 
     public record CommentResponse(
             Long id,
             Long postId,
+            Long parentCommentId,
             Long authorId,
             String authorName,
             String authorRole,
@@ -45,5 +52,26 @@ public final class CommunityDtos {
             String reason,
             String details,
             LocalDateTime createdAt
+    ) {}
+
+    public record FollowToggleResponse(
+            Long targetUserId,
+            boolean following,
+            long followersCount
+    ) {}
+
+    public record PublicProfileResponse(
+            Long userId,
+            String fullName,
+            String role,
+            String headline,
+            String organization,
+            String location,
+            List<String> skills,
+            String about,
+            long followersCount,
+            long followingCount,
+            boolean followedByMe,
+            List<PostResponse> recentPosts
     ) {}
 }

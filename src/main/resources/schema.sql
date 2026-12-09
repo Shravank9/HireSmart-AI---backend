@@ -227,6 +227,7 @@ CREATE TABLE IF NOT EXISTS community_posts (
     status VARCHAR(20) NOT NULL DEFAULT 'PUBLISHED',
     media_key VARCHAR(500),
     media_content_type VARCHAR(100),
+    share_count BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_community_posts_status_created (status, created_at),
@@ -238,6 +239,7 @@ CREATE TABLE IF NOT EXISTS community_comments (
     post_id BIGINT NOT NULL,
     author_id BIGINT NOT NULL,
     content TEXT NOT NULL,
+    parent_comment_id BIGINT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_community_comments_post_created (post_id, created_at),
     CONSTRAINT fk_community_comment_post FOREIGN KEY (post_id) REFERENCES community_posts (id) ON DELETE CASCADE,
@@ -269,4 +271,35 @@ CREATE TABLE IF NOT EXISTS community_post_reports (
     CONSTRAINT fk_community_report_post FOREIGN KEY (post_id) REFERENCES community_posts (id) ON DELETE CASCADE,
     CONSTRAINT fk_community_reporter FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT uk_community_report_post_user UNIQUE (post_id, reporter_id)
+);
+
+CREATE TABLE IF NOT EXISTS community_post_images (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    post_id BIGINT NOT NULL,
+    storage_key VARCHAR(500) NOT NULL,
+    content_type VARCHAR(100) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_community_post_images_post (post_id, sort_order),
+    CONSTRAINT fk_community_post_image_post FOREIGN KEY (post_id) REFERENCES community_posts (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS community_post_saves (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    post_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_community_save_post FOREIGN KEY (post_id) REFERENCES community_posts (id) ON DELETE CASCADE,
+    CONSTRAINT fk_community_save_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT uk_community_save_post_user UNIQUE (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_follows (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    follower_id BIGINT NOT NULL,
+    following_id BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_user_follow_follower FOREIGN KEY (follower_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_follow_following FOREIGN KEY (following_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT uk_user_follow_pair UNIQUE (follower_id, following_id)
 );

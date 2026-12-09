@@ -31,6 +31,9 @@ public class CommunityPost {
     @Column(name = "media_content_type", length = 100)
     private String mediaContentType;
 
+    @Column(name = "share_count", nullable = false)
+    private long shareCount = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -50,6 +53,7 @@ public class CommunityPost {
     }
 
     public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
     public User getAuthor() { return author; }
     public void setAuthor(User author) { this.author = author; }
     public String getContent() { return content; }
@@ -62,6 +66,8 @@ public class CommunityPost {
     public void setMediaKey(String mediaKey) { this.mediaKey = mediaKey; }
     public String getMediaContentType() { return mediaContentType; }
     public void setMediaContentType(String mediaContentType) { this.mediaContentType = mediaContentType; }
+    public long getShareCount() { return shareCount; }
+    public void setShareCount(long shareCount) { this.shareCount = shareCount; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }
