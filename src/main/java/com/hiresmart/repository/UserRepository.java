@@ -12,4 +12,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
     long countByRole(String role);
     java.util.List<User> findByRole(String role);
+    java.util.List<User> findTop5ByOrderByCreatedAtDesc();
 }

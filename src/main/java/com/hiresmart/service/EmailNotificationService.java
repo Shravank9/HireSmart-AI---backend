@@ -296,6 +296,16 @@ public class EmailNotificationService {
     }
 
     @Async
+    public void sendJobSubmissionNotification(String toEmail, String recruiterName, String jobTitle, String companyName) {
+        String name = recruiterName != null && !recruiterName.isBlank() ? recruiterName.trim() : "Recruiter";
+        String company = companyName != null && !companyName.isBlank() ? companyName.trim() : "Your Organization";
+        sendNoticeEmail(toEmail, "Your Job Posting Has Been Submitted - " + jobTitle,
+                "Hello " + name + ",\n\nYour job posting \"" + jobTitle + "\" for " + company
+                        + " has been submitted to HireSmart AI.\nStatus: Pending Admin Approval.\n\n"
+                        + "You will receive another email once the administrator reviews your posting.\n\nHireSmart AI");
+    }
+
+    @Async
     public void sendJobApprovalNotification(String toEmail, String recruiterName, String jobTitle) {
         String name = recruiterName != null && !recruiterName.isBlank() ? recruiterName.trim() : "Recruiter";
         sendNoticeEmail(toEmail, "Job posting approved - " + jobTitle,

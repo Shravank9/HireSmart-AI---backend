@@ -55,6 +55,9 @@ public class Job {
     @Column(name = "approval_status", length = 50)
     private String approvalStatus = "PENDING_APPROVAL"; // PENDING_APPROVAL, APPROVED, REJECTED
 
+    @Column(name = "rejection_reason", length = 500)
+    private String rejectionReason;
+
     @Column(name = "vacancies_count")
     private Integer vacanciesCount = 1;
 
@@ -96,6 +99,8 @@ public class Job {
     public void setStatus(String status) { this.status = status; }
     public String getApprovalStatus() { return approvalStatus; }
     public void setApprovalStatus(String approvalStatus) { this.approvalStatus = approvalStatus; }
+    public String getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
     public Integer getVacanciesCount() { return vacanciesCount; }
     public void setVacanciesCount(Integer vacanciesCount) { this.vacanciesCount = vacanciesCount; }
     public LocalDateTime getCreatedAt() { return createdAt; }

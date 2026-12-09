@@ -71,9 +71,18 @@ CREATE TABLE IF NOT EXISTS jobs (
     required_skills TEXT NOT NULL,
     status VARCHAR(50) DEFAULT 'PENDING',
     approval_status VARCHAR(50) DEFAULT 'PENDING_APPROVAL',
+    rejection_reason VARCHAR(500),
     vacancies_count INT DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS saved_jobs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    candidate_id BIGINT NOT NULL,
+    job_id BIGINT NOT NULL,
+    saved_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_saved_job_candidate_job UNIQUE (candidate_id, job_id)
 );
 
 CREATE TABLE IF NOT EXISTS resumes (

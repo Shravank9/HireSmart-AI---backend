@@ -179,10 +179,13 @@ public class AdminController {
     public ResponseEntity<?> rejectJob(@PathVariable Long id, @RequestBody(required = false) Map<String, String> payload) {
         Job job = jobRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Job not found with id: " + id));
+        String reason = payload != null && payload.containsKey("reason") && payload.get("reason") != null && !payload.get("reason").isBlank()
+                ? payload.get("reason").trim()
+                : "Does not meet guidelines";
         job.setApprovalStatus("REJECTED");
         job.setStatus("REJECTED");
+        job.setRejectionReason(reason);
         jobRepository.save(job);
-        String reason = payload != null && payload.containsKey("reason") ? payload.get("reason") : "Does not meet guidelines";
         if (job.getRecruiter() != null && job.getRecruiter().getUser() != null) {
             emailNotificationService.sendJobRejectionNotification(
                     job.getRecruiter().getUser().getEmail(),
@@ -195,6 +198,31 @@ public class AdminController {
                     "/recruiter-jobs");
         }
         return ResponseEntity.ok(Map.of("message", "Job vacancy rejected.", "reason", reason));
+    }
+
+    @PutMapping("/jobs/{id}/suspend")
+    public ResponseEntity<?> suspendJob(@PathVariable Long id, @RequestBody(required = false) Map<String, String> payload) {
+        Job job = jobRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Job not found with id: " + id));
+        String reason = payload != null && payload.containsKey("reason") && payload.get("reason") != null && !payload.get("reason").isBlank()
+                ? payload.get("reason").trim()
+                : "Suspended by platform administrator";
+        job.setStatus("SUSPENDED");
+        job.setApprovalStatus("REJECTED");
+        job.setRejectionReason(reason);
+        jobRepository.save(job);
+        if (job.getRecruiter() != null && job.getRecruiter().getUser() != null) {
+            emailNotificationService.sendJobRejectionNotification(
+                    job.getRecruiter().getUser().getEmail(),
+                    job.getRecruiter().getUser().getFullName(),
+                    job.getTitle(),
+                    reason);
+            notificationService.createForUser(job.getRecruiter().getUser().getId(), "JOB_SUSPENDED",
+                    "Job posting suspended",
+                    "Your job posting \"" + job.getTitle() + "\" was suspended. Reason: " + reason,
+                    "/recruiter-jobs");
+        }
+        return ResponseEntity.ok(Map.of("message", "Job vacancy suspended.", "reason", reason));
     }
 
     @PutMapping("/users/{id}/status")

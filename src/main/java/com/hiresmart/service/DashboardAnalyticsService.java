@@ -55,7 +55,31 @@ public class DashboardAnalyticsService {
         stats.put("totalRecruiters", userRepository.countByRole("RECRUITER"));
         stats.put("totalCompanies", companyRepository.count());
         stats.put("totalJobs", jobRepository.count());
+        stats.put("pendingJobs", jobRepository.findPendingApprovalJobs().size());
+        stats.put("approvedJobs", jobRepository.countByApprovalStatus("APPROVED"));
+        stats.put("rejectedJobs", jobRepository.countByApprovalStatus("REJECTED"));
+        stats.put("closedJobs", jobRepository.countByStatus("CLOSED"));
         stats.put("totalApplications", applicationRepository.count());
+        stats.put("recentRegistrations", userRepository.findTop5ByOrderByCreatedAtDesc().stream()
+                .map(u -> Map.of(
+                        "id", u.getId(),
+                        "fullName", u.getFullName(),
+                        "email", u.getEmail(),
+                        "role", u.getRole(),
+                        "status", u.getStatus() != null ? u.getStatus() : "ACTIVE",
+                        "createdAt", u.getCreatedAt() != null ? u.getCreatedAt().toString() : ""
+                ))
+                .toList());
+        stats.put("recentJobActivities", jobRepository.findTop5ByOrderByCreatedAtDesc().stream()
+                .map(j -> Map.of(
+                        "id", j.getId(),
+                        "title", j.getTitle(),
+                        "companyName", j.getCompany() != null ? j.getCompany().getName() : "",
+                        "status", j.getStatus() != null ? j.getStatus() : "PENDING",
+                        "approvalStatus", j.getApprovalStatus() != null ? j.getApprovalStatus() : "PENDING_APPROVAL",
+                        "createdAt", j.getCreatedAt() != null ? j.getCreatedAt().toString() : ""
+                ))
+                .toList());
         stats.put("platformHealth", "100% Operational");
         return stats;
     }

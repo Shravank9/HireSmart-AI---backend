@@ -31,4 +31,7 @@ public interface JobRepository extends JpaRepository<Job, Long> {
     List<Job> searchActiveJobs(@Param("query") String query);
 
     long countByCompanyId(Long companyId);
+    long countByApprovalStatus(String approvalStatus);
+    long countByStatus(String status);
+    List<Job> findTop5ByOrderByCreatedAtDesc();
 }

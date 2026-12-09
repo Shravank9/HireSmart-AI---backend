@@ -61,6 +61,7 @@ public class JobDtos {
         private List<String> requiredSkills;
         private String status;
         private String approvalStatus;
+        private String rejectionReason;
         private Integer vacanciesCount;
         private Long companyId;
         private String companyName;
@@ -93,6 +94,8 @@ public class JobDtos {
         public void setStatus(String status) { this.status = status; }
         public String getApprovalStatus() { return approvalStatus; }
         public void setApprovalStatus(String approvalStatus) { this.approvalStatus = approvalStatus; }
+        public String getRejectionReason() { return rejectionReason; }
+        public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
         public Integer getVacanciesCount() { return vacanciesCount; }
         public void setVacanciesCount(Integer vacanciesCount) { this.vacanciesCount = vacanciesCount; }
         public Long getCompanyId() { return companyId; }
